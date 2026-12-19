@@ -10,6 +10,7 @@ release.properties
 !.env.example
 
 LEARNING_NOTES.md
+uploads/
 
 .idea/
 *.iml
