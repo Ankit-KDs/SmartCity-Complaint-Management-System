@@ -149,4 +149,9 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
     long countOverdueForOfficer(@Param("officerId") Long officerId,
                                 @Param("now") LocalDateTime now,
                                 @Param("resolvedStatus") ComplaintStatus resolvedStatus);
+
+    @EntityGraph(attributePaths = {"category", "category.department", "state", "assignedOfficer"})
+    @Query("SELECT c FROM Complaint c WHERE c.slaDeadline < :now AND c.status <> :resolvedStatus ORDER BY c.id ASC")
+    List<Complaint> findOverdueCandidates(@Param("now") LocalDateTime now,
+                                          @Param("resolvedStatus") ComplaintStatus resolvedStatus);
 }

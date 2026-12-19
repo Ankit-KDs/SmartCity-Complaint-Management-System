@@ -5,11 +5,13 @@ import com.smartcity.complaint.dto.CategoryResponse;
 import com.smartcity.complaint.dto.CreateAdminUserRequest;
 import com.smartcity.complaint.dto.DepartmentRequest;
 import com.smartcity.complaint.dto.DepartmentResponse;
+import com.smartcity.complaint.dto.EscalationRunResponse;
 import com.smartcity.complaint.dto.PageResponse;
 import com.smartcity.complaint.dto.UpdateUserEnabledRequest;
 import com.smartcity.complaint.dto.UserProfileResponse;
 import com.smartcity.complaint.entity.Role;
 import com.smartcity.complaint.service.AdminService;
+import com.smartcity.complaint.service.SlaEscalationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final SlaEscalationService slaEscalationService;
 
     @PostMapping("/departments")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -94,5 +97,11 @@ public class AdminController {
     public ResponseEntity<UserProfileResponse> updateUserEnabled(@PathVariable Long id,
                                                                  @Valid @RequestBody UpdateUserEnabledRequest request) {
         return ResponseEntity.ok(adminService.updateUserEnabled(id, request.getEnabled()));
+    }
+
+    @PostMapping("/escalation/run")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<EscalationRunResponse> runEscalation() {
+        return ResponseEntity.ok(slaEscalationService.escalateOverdueComplaints());
     }
 }

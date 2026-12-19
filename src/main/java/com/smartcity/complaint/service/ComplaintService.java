@@ -213,6 +213,8 @@ public class ComplaintService {
         }
 
         complaint.setStatus(ComplaintStatus.REOPENED);
+        complaint.setSlaDeadline(LocalDateTime.now().plusHours(complaint.getCategory().getSlaHours()));
+        complaint.setEscalationLevel(0);
         complaint.setEscalated(false);
         complaint.setResolvedAt(null);
 
