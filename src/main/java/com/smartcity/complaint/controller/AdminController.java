@@ -12,6 +12,8 @@ import com.smartcity.complaint.dto.UserProfileResponse;
 import com.smartcity.complaint.entity.Role;
 import com.smartcity.complaint.service.AdminService;
 import com.smartcity.complaint.service.SlaEscalationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
+@Tag(name = "Admin", description = "Super admin management and SLA escalation endpoints")
 public class AdminController {
 
     private final AdminService adminService;
@@ -37,12 +40,14 @@ public class AdminController {
 
     @PostMapping("/departments")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Create a department")
     public ResponseEntity<DepartmentResponse> createDepartment(@Valid @RequestBody DepartmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createDepartment(request));
     }
 
     @PutMapping("/departments/{id}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Update a department")
     public ResponseEntity<DepartmentResponse> updateDepartment(@PathVariable Long id,
                                                                @Valid @RequestBody DepartmentRequest request) {
         return ResponseEntity.ok(adminService.updateDepartment(id, request));
@@ -50,6 +55,7 @@ public class AdminController {
 
     @DeleteMapping("/departments/{id}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Delete an unused department")
     public ResponseEntity<Void> deleteDepartment(@PathVariable Long id) {
         adminService.deleteDepartment(id);
         return ResponseEntity.noContent().build();
@@ -57,12 +63,14 @@ public class AdminController {
 
     @PostMapping("/categories")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Create a complaint category with SLA hours")
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCategory(request));
     }
 
     @PutMapping("/categories/{id}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Update a complaint category")
     public ResponseEntity<CategoryResponse> updateCategory(@PathVariable Long id,
                                                            @Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.ok(adminService.updateCategory(id, request));
@@ -70,6 +78,7 @@ public class AdminController {
 
     @DeleteMapping("/categories/{id}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Delete an unused complaint category")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         adminService.deleteCategory(id);
         return ResponseEntity.noContent().build();
@@ -77,12 +86,14 @@ public class AdminController {
 
     @PostMapping("/users")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Create an OFFICER or STATE_ADMIN user")
     public ResponseEntity<UserProfileResponse> createUser(@Valid @RequestBody CreateAdminUserRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createUser(request));
     }
 
     @GetMapping("/users")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "List users with role, state, and keyword filters")
     public ResponseEntity<PageResponse<UserProfileResponse>> getUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -94,6 +105,7 @@ public class AdminController {
 
     @PutMapping("/users/{id}/enabled")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Enable or disable a user account")
     public ResponseEntity<UserProfileResponse> updateUserEnabled(@PathVariable Long id,
                                                                  @Valid @RequestBody UpdateUserEnabledRequest request) {
         return ResponseEntity.ok(adminService.updateUserEnabled(id, request.getEnabled()));
@@ -101,6 +113,7 @@ public class AdminController {
 
     @PostMapping("/escalation/run")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Manually trigger the SLA escalation job")
     public ResponseEntity<EscalationRunResponse> runEscalation() {
         return ResponseEntity.ok(slaEscalationService.escalateOverdueComplaints());
     }

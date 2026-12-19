@@ -13,6 +13,8 @@ import com.smartcity.complaint.dto.UpdateStatusRequest;
 import com.smartcity.complaint.entity.ComplaintStatus;
 import com.smartcity.complaint.entity.Priority;
 import com.smartcity.complaint.service.ComplaintService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,12 +37,14 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/api/complaints")
 @RequiredArgsConstructor
+@Tag(name = "Complaints", description = "Complaint submission, assignment, workflow, tracking, and feedback endpoints")
 public class ComplaintController {
 
     private final ComplaintService complaintService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "List complaints with filters and pagination (admin)")
     public ResponseEntity<PageResponse<ComplaintResponse>> getAdminComplaints(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -66,6 +70,7 @@ public class ComplaintController {
 
     @GetMapping("/escalated")
     @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "List active escalated complaints (admin)")
     public ResponseEntity<PageResponse<ComplaintResponse>> getEscalatedComplaints(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -75,12 +80,14 @@ public class ComplaintController {
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(summary = "Submit a new complaint (citizen)")
     public ResponseEntity<ComplaintResponse> createComplaint(@Valid @RequestBody CreateComplaintRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(complaintService.createComplaint(request));
     }
 
     @PostMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(summary = "Upload an image attachment for a complaint (citizen owner)")
     public ResponseEntity<ComplaintResponse> uploadImage(@PathVariable Long id,
                                                          @RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(complaintService.uploadImage(id, file));
@@ -88,6 +95,7 @@ public class ComplaintController {
 
     @PutMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Assign a complaint to a department officer (admin)")
     public ResponseEntity<ComplaintResponse> assignComplaint(@PathVariable Long id,
                                                              @Valid @RequestBody AssignComplaintRequest request) {
         return ResponseEntity.ok(complaintService.assignComplaint(id, request));
@@ -95,6 +103,7 @@ public class ComplaintController {
 
     @PutMapping("/{id}/status")
     @PreAuthorize("hasRole('OFFICER')")
+    @Operation(summary = "Update complaint status to IN_PROGRESS or RESOLVED (assigned officer)")
     public ResponseEntity<ComplaintResponse> updateStatus(@PathVariable Long id,
                                                           @Valid @RequestBody UpdateStatusRequest request) {
         return ResponseEntity.ok(complaintService.updateStatus(id, request));
@@ -102,6 +111,7 @@ public class ComplaintController {
 
     @PutMapping("/{id}/reopen")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(summary = "Reopen a resolved complaint within 7 days (citizen owner)")
     public ResponseEntity<ComplaintResponse> reopenComplaint(@PathVariable Long id,
                                                              @Valid @RequestBody ReopenComplaintRequest request) {
         return ResponseEntity.ok(complaintService.reopenComplaint(id, request));
@@ -109,6 +119,7 @@ public class ComplaintController {
 
     @PostMapping("/{id}/feedback")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(summary = "Submit rating and feedback for a resolved complaint (citizen owner)")
     public ResponseEntity<FeedbackResponse> submitFeedback(@PathVariable Long id,
                                                            @Valid @RequestBody FeedbackRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(complaintService.submitFeedback(id, request));
@@ -116,6 +127,7 @@ public class ComplaintController {
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(summary = "List complaints submitted by the current citizen")
     public ResponseEntity<PageResponse<ComplaintResponse>> getMyComplaints(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -125,6 +137,7 @@ public class ComplaintController {
 
     @GetMapping("/officer/my")
     @PreAuthorize("hasRole('OFFICER')")
+    @Operation(summary = "List complaints assigned to the current officer")
     public ResponseEntity<PageResponse<ComplaintResponse>> getOfficerComplaints(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -133,11 +146,13 @@ public class ComplaintController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get full complaint details and status history")
     public ResponseEntity<ComplaintDetailResponse> getComplaintById(@PathVariable Long id) {
         return ResponseEntity.ok(complaintService.getComplaintById(id));
     }
 
     @GetMapping("/track/{trackingId}")
+    @Operation(summary = "Publicly track a complaint by its tracking ID")
     public ResponseEntity<PublicComplaintTrackResponse> trackByTrackingId(@PathVariable String trackingId) {
         return ResponseEntity.ok(complaintService.trackByTrackingId(trackingId));
     }
