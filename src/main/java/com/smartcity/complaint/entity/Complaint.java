@@ -11,7 +11,13 @@ import java.time.LocalDateTime;
         indexes = {
                 @Index(name = "idx_complaints_tracking_id", columnList = "tracking_id"),
                 @Index(name = "idx_complaints_state_status", columnList = "state_id, status"),
-                @Index(name = "idx_complaints_citizen", columnList = "citizen_id")
+                @Index(name = "idx_complaints_citizen", columnList = "citizen_id"),
+                @Index(name = "idx_complaints_status", columnList = "status"),
+                @Index(name = "idx_complaints_priority", columnList = "priority"),
+                @Index(name = "idx_complaints_escalated", columnList = "escalated"),
+                @Index(name = "idx_complaints_sla_deadline", columnList = "sla_deadline"),
+                @Index(name = "idx_complaints_created_at", columnList = "created_at"),
+                @Index(name = "idx_complaints_assigned_officer", columnList = "assigned_officer_id")
         }
 )
 @Getter
@@ -25,7 +31,6 @@ public class Complaint {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Human-readable identifier (e.g. SC-2026-000123) used for public tracking.
     @Column(name = "tracking_id", nullable = false, unique = true, length = 30)
     private String trackingId;
 

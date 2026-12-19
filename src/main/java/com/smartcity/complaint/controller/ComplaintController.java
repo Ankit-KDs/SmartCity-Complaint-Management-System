@@ -11,9 +11,11 @@ import com.smartcity.complaint.dto.PublicComplaintTrackResponse;
 import com.smartcity.complaint.dto.ReopenComplaintRequest;
 import com.smartcity.complaint.dto.UpdateStatusRequest;
 import com.smartcity.complaint.entity.ComplaintStatus;
+import com.smartcity.complaint.entity.Priority;
 import com.smartcity.complaint.service.ComplaintService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,12 +30,48 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
+
 @RestController
 @RequestMapping("/api/complaints")
 @RequiredArgsConstructor
 public class ComplaintController {
 
     private final ComplaintService complaintService;
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<PageResponse<ComplaintResponse>> getAdminComplaints(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(required = false) ComplaintStatus status,
+            @RequestParam(required = false) Priority priority,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) Long officerId,
+            @RequestParam(required = false) Long stateId,
+            @RequestParam(required = false) Boolean escalated,
+            @RequestParam(required = false) Boolean overdue,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String keyword) {
+        return ResponseEntity.ok(complaintService.getAdminComplaints(
+                page, size, sortBy, sortDir, status, priority, categoryId,
+                departmentId, officerId, stateId, escalated, overdue,
+                fromDate, toDate, keyword
+        ));
+    }
+
+    @GetMapping("/escalated")
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<PageResponse<ComplaintResponse>> getEscalatedComplaints(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) Long stateId) {
+        return ResponseEntity.ok(complaintService.getEscalatedComplaints(page, size, stateId));
+    }
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")

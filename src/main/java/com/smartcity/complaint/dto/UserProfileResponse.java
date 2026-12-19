@@ -17,6 +17,7 @@ public class UserProfileResponse {
     private final String email;
     private final String phone;
     private final Role role;
+    private final boolean enabled;
     private final Long stateId;
     private final String stateName;
     private final Long departmentId;

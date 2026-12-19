@@ -6,9 +6,9 @@ import com.smartcity.complaint.entity.Role;
 import com.smartcity.complaint.entity.User;
 import com.smartcity.complaint.repository.ComplaintRepository;
 import com.smartcity.complaint.repository.UserRepository;
+import com.smartcity.complaint.security.AccessGuard;
 import com.smartcity.complaint.util.CurrentUserUtil;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,22 +24,13 @@ public class OfficerService {
     private final UserRepository userRepository;
     private final ComplaintRepository complaintRepository;
     private final CurrentUserUtil currentUserUtil;
+    private final AccessGuard accessGuard;
 
     public List<OfficerResponse> getOfficers(Long departmentId, Long stateId) {
         User currentUser = currentUserUtil.getCurrentUser();
-        Long effectiveStateId = stateId;
+        Long scopedStateId = accessGuard.resolveAdminStateScope(currentUser, stateId);
 
-        if (currentUser.getRole() == Role.STATE_ADMIN) {
-            if (currentUser.getState() == null) {
-                throw new AccessDeniedException("State admin account has no assigned state");
-            }
-            if (stateId != null && !stateId.equals(currentUser.getState().getId())) {
-                throw new AccessDeniedException("State admins can only view officers in their own state");
-            }
-            effectiveStateId = currentUser.getState().getId();
-        }
-
-        List<User> officers = userRepository.findOfficers(Role.OFFICER, effectiveStateId, departmentId);
+        List<User> officers = userRepository.findOfficers(Role.OFFICER, scopedStateId, departmentId);
         Map<Long, Long> openCounts = complaintRepository.countOpenComplaintsByOfficer(ComplaintStatus.RESOLVED)
                 .stream()
                 .collect(Collectors.toMap(

@@ -27,6 +27,8 @@ public class ComplaintResponse {
     private final Double longitude;
     private final String imageUrl;
     private final String assignedOfficerName;
+    private final boolean escalated;
+    private final int escalationLevel;
     private final LocalDateTime slaDeadline;
     private final LocalDateTime createdAt;
     private final LocalDateTime resolvedAt;

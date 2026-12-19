@@ -25,15 +25,18 @@ import com.smartcity.complaint.exception.DuplicateResourceException;
 import com.smartcity.complaint.exception.ResourceNotFoundException;
 import com.smartcity.complaint.repository.CategoryRepository;
 import com.smartcity.complaint.repository.ComplaintRepository;
+import com.smartcity.complaint.repository.ComplaintSpecification;
 import com.smartcity.complaint.repository.ComplaintStatusHistoryRepository;
 import com.smartcity.complaint.repository.FeedbackRepository;
 import com.smartcity.complaint.repository.UserRepository;
+import com.smartcity.complaint.security.AccessGuard;
 import com.smartcity.complaint.util.CurrentUserUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +44,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +64,10 @@ public class ComplaintService {
             ComplaintStatus.REOPENED, Set.of(ComplaintStatus.ASSIGNED)
     );
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "createdAt", "slaDeadline", "priority", "status", "escalationLevel"
+    );
+
     private final ComplaintRepository complaintRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
@@ -67,6 +75,7 @@ public class ComplaintService {
     private final FeedbackRepository feedbackRepository;
     private final FileStorageService fileStorageService;
     private final CurrentUserUtil currentUserUtil;
+    private final AccessGuard accessGuard;
 
     @Transactional
     public ComplaintResponse createComplaint(CreateComplaintRequest request) {
@@ -115,10 +124,7 @@ public class ComplaintService {
     public ComplaintResponse uploadImage(Long complaintId, MultipartFile file) {
         User citizen = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(complaintId);
-
-        if (!complaint.getCitizen().getId().equals(citizen.getId())) {
-            throw new AccessDeniedException("Only the complaint owner can upload an image");
-        }
+        accessGuard.checkCitizenOwner(complaint, citizen);
 
         complaint.setImageUrl(fileStorageService.storeImage(file));
         return toComplaintResponse(complaint);
@@ -128,12 +134,7 @@ public class ComplaintService {
     public ComplaintResponse assignComplaint(Long complaintId, AssignComplaintRequest request) {
         User admin = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(complaintId);
-
-        if (admin.getRole() == Role.STATE_ADMIN) {
-            if (admin.getState() == null || !complaint.getState().getId().equals(admin.getState().getId())) {
-                throw new AccessDeniedException("State admins can only assign complaints in their own state");
-            }
-        }
+        accessGuard.checkAdminComplaintAccess(complaint, admin);
 
         ComplaintStatus oldStatus = complaint.getStatus();
         validateTransition(oldStatus, ComplaintStatus.ASSIGNED);
@@ -201,10 +202,7 @@ public class ComplaintService {
     public ComplaintResponse reopenComplaint(Long complaintId, ReopenComplaintRequest request) {
         User citizen = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(complaintId);
-
-        if (!complaint.getCitizen().getId().equals(citizen.getId())) {
-            throw new AccessDeniedException("Only the complaint owner can reopen this complaint");
-        }
+        accessGuard.checkCitizenOwner(complaint, citizen);
 
         ComplaintStatus oldStatus = complaint.getStatus();
         validateTransition(oldStatus, ComplaintStatus.REOPENED);
@@ -227,10 +225,8 @@ public class ComplaintService {
     public FeedbackResponse submitFeedback(Long complaintId, FeedbackRequest request) {
         User citizen = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(complaintId);
+        accessGuard.checkCitizenOwner(complaint, citizen);
 
-        if (!complaint.getCitizen().getId().equals(citizen.getId())) {
-            throw new AccessDeniedException("Only the complaint owner can submit feedback");
-        }
         if (complaint.getStatus() != ComplaintStatus.RESOLVED) {
             throw new BadRequestException("Feedback can only be submitted for resolved complaints");
         }
@@ -253,6 +249,56 @@ public class ComplaintService {
                 .comment(saved.getComment())
                 .createdAt(saved.getCreatedAt())
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ComplaintResponse> getAdminComplaints(
+            int page,
+            int size,
+            String sortBy,
+            String sortDir,
+            ComplaintStatus status,
+            Priority priority,
+            Long categoryId,
+            Long departmentId,
+            Long officerId,
+            Long stateId,
+            Boolean escalated,
+            Boolean overdue,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String keyword) {
+        User admin = currentUserUtil.getCurrentUser();
+        Long scopedStateId = accessGuard.resolveAdminStateScope(admin, stateId);
+
+        String safeSortField = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "createdAt";
+        Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(direction, safeSortField)
+        );
+
+        Specification<Complaint> spec = ComplaintSpecification.withFilters(
+                scopedStateId, status, priority, categoryId, departmentId,
+                officerId, escalated, overdue, fromDate, toDate, keyword
+        );
+        return toPageResponse(complaintRepository.findAll(spec, pageable));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ComplaintResponse> getEscalatedComplaints(int page, int size, Long stateId) {
+        User admin = currentUserUtil.getCurrentUser();
+        Long scopedStateId = accessGuard.resolveAdminStateScope(admin, stateId);
+
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Order.desc("escalationLevel"), Sort.Order.asc("slaDeadline"))
+        );
+
+        Specification<Complaint> spec = ComplaintSpecification.activeEscalated(scopedStateId);
+        return toPageResponse(complaintRepository.findAll(spec, pageable));
     }
 
     @Transactional(readOnly = true)
@@ -291,8 +337,7 @@ public class ComplaintService {
     public ComplaintDetailResponse getComplaintById(Long id) {
         User currentUser = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(id);
-
-        validateReadAccess(complaint, currentUser);
+        accessGuard.checkComplaintReadAccess(complaint, currentUser);
 
         List<StatusHistoryResponse> history = historyRepository
                 .findByComplaintIdOrderByChangedAtAsc(complaint.getId())
@@ -322,6 +367,8 @@ public class ComplaintService {
                 .imageUrl(complaint.getImageUrl())
                 .assignedOfficerName(complaint.getAssignedOfficer() != null
                         ? complaint.getAssignedOfficer().getName() : null)
+                .escalated(complaint.isEscalated())
+                .escalationLevel(complaint.getEscalationLevel())
                 .slaDeadline(complaint.getSlaDeadline())
                 .createdAt(complaint.getCreatedAt())
                 .resolvedAt(complaint.getResolvedAt())
@@ -399,20 +446,6 @@ public class ComplaintService {
                 .build());
     }
 
-    private void validateReadAccess(Complaint complaint, User user) {
-        boolean allowed = switch (user.getRole()) {
-            case SUPER_ADMIN -> true;
-            case STATE_ADMIN -> user.getState() != null
-                    && complaint.getState().getId().equals(user.getState().getId());
-            case OFFICER -> complaint.getAssignedOfficer() != null
-                    && complaint.getAssignedOfficer().getId().equals(user.getId());
-            case CITIZEN -> complaint.getCitizen().getId().equals(user.getId());
-        };
-        if (!allowed) {
-            throw new AccessDeniedException("You do not have permission to view this complaint");
-        }
-    }
-
     private PageResponse<ComplaintResponse> toPageResponse(Page<Complaint> complaintPage) {
         return PageResponse.<ComplaintResponse>builder()
                 .content(complaintPage.getContent().stream().map(this::toComplaintResponse).toList())
@@ -441,6 +474,8 @@ public class ComplaintService {
                 .imageUrl(complaint.getImageUrl())
                 .assignedOfficerName(complaint.getAssignedOfficer() != null
                         ? complaint.getAssignedOfficer().getName() : null)
+                .escalated(complaint.isEscalated())
+                .escalationLevel(complaint.getEscalationLevel())
                 .slaDeadline(complaint.getSlaDeadline())
                 .createdAt(complaint.getCreatedAt())
                 .resolvedAt(complaint.getResolvedAt())

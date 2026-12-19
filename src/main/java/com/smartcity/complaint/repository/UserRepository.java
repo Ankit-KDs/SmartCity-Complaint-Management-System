@@ -2,15 +2,23 @@ package com.smartcity.complaint.repository;
 
 import com.smartcity.complaint.entity.Role;
 import com.smartcity.complaint.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface UserRepository extends JpaRepository<User, Long> {
+public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
+
+    @Override
+    @EntityGraph(attributePaths = {"state", "department"})
+    Page<User> findAll(Specification<User> spec, Pageable pageable);
 
     @EntityGraph(attributePaths = {"state", "department"})
     Optional<User> findByEmail(String email);
@@ -19,6 +27,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findWithDetailsById(Long id);
 
     boolean existsByEmail(String email);
+
+    boolean existsByDepartmentId(Long departmentId);
 
     @EntityGraph(attributePaths = {"state", "department"})
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.enabled = true " +

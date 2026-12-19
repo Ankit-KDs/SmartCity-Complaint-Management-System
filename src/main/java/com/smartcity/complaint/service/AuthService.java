@@ -92,13 +92,14 @@ public class AuthService {
         return toUserProfileResponse(currentUserUtil.getCurrentUser());
     }
 
-    private UserProfileResponse toUserProfileResponse(User user) {
+    public static UserProfileResponse toUserProfileResponse(User user) {
         return UserProfileResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .role(user.getRole())
+                .enabled(user.isEnabled())
                 .stateId(user.getState() != null ? user.getState().getId() : null)
                 .stateName(user.getState() != null ? user.getState().getName() : null)
                 .departmentId(user.getDepartment() != null ? user.getDepartment().getId() : null)
