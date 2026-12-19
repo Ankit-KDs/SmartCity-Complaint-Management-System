@@ -92,9 +92,9 @@ public class ComplaintService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime slaDeadline = calculateSlaDeadline(now, category.getSlaHours(), priority);
 
-        // Flush first with a unique placeholder so the DB-generated id can build a race-free trackingId.
+        // Flush first with a unique placeholder (<= 30 chars) so the DB-generated id can build a race-free trackingId.
         Complaint complaint = Complaint.builder()
-                .trackingId("TMP-" + UUID.randomUUID())
+                .trackingId(generateTempTrackingId())
                 .title(request.getTitle().trim())
                 .description(request.getDescription().trim())
                 .category(category)
@@ -414,6 +414,10 @@ public class ComplaintService {
         };
         long minutes = Math.round(slaHours * 60.0 * multiplier);
         return baseTime.plus(Duration.ofMinutes(minutes));
+    }
+
+    public static String generateTempTrackingId() {
+        return "TMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     }
 
     public static String formatTrackingId(int year, long id) {

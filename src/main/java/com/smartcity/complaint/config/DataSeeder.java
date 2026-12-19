@@ -28,7 +28,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -346,7 +345,7 @@ public class DataSeeder implements CommandLineRunner {
                     ? createdAt.plusHours(8) : null;
 
             Complaint complaint = Complaint.builder()
-                    .trackingId("TMP-" + UUID.randomUUID())
+                    .trackingId(ComplaintService.generateTempTrackingId())
                     .title(spec.title())
                     .description(spec.description())
                     .category(category)
