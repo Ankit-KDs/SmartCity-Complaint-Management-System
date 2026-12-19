@@ -5,5 +5,6 @@ public enum ComplaintStatus {
     ASSIGNED,
     IN_PROGRESS,
     RESOLVED,
-    ESCALATED
+    ESCALATED,
+    REOPENED
 }

@@ -1,22 +1,33 @@
 package com.smartcity.complaint.service;
 
+import com.smartcity.complaint.dto.AssignComplaintRequest;
+import com.smartcity.complaint.dto.ComplaintDetailResponse;
 import com.smartcity.complaint.dto.ComplaintResponse;
 import com.smartcity.complaint.dto.CreateComplaintRequest;
+import com.smartcity.complaint.dto.FeedbackRequest;
+import com.smartcity.complaint.dto.FeedbackResponse;
 import com.smartcity.complaint.dto.PageResponse;
 import com.smartcity.complaint.dto.PublicComplaintTrackResponse;
+import com.smartcity.complaint.dto.ReopenComplaintRequest;
 import com.smartcity.complaint.dto.StatusHistoryResponse;
+import com.smartcity.complaint.dto.UpdateStatusRequest;
 import com.smartcity.complaint.entity.Category;
 import com.smartcity.complaint.entity.Complaint;
 import com.smartcity.complaint.entity.ComplaintStatus;
 import com.smartcity.complaint.entity.ComplaintStatusHistory;
+import com.smartcity.complaint.entity.Feedback;
 import com.smartcity.complaint.entity.Priority;
+import com.smartcity.complaint.entity.Role;
 import com.smartcity.complaint.entity.State;
 import com.smartcity.complaint.entity.User;
 import com.smartcity.complaint.exception.BadRequestException;
+import com.smartcity.complaint.exception.DuplicateResourceException;
 import com.smartcity.complaint.exception.ResourceNotFoundException;
 import com.smartcity.complaint.repository.CategoryRepository;
 import com.smartcity.complaint.repository.ComplaintRepository;
 import com.smartcity.complaint.repository.ComplaintStatusHistoryRepository;
+import com.smartcity.complaint.repository.FeedbackRepository;
+import com.smartcity.complaint.repository.UserRepository;
 import com.smartcity.complaint.util.CurrentUserUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,20 +37,34 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ComplaintService {
 
+    private static final Map<ComplaintStatus, Set<ComplaintStatus>> ALLOWED_TRANSITIONS = Map.of(
+            ComplaintStatus.SUBMITTED, Set.of(ComplaintStatus.ASSIGNED),
+            ComplaintStatus.ASSIGNED, Set.of(ComplaintStatus.IN_PROGRESS, ComplaintStatus.ASSIGNED),
+            ComplaintStatus.IN_PROGRESS, Set.of(ComplaintStatus.RESOLVED),
+            ComplaintStatus.ESCALATED, Set.of(ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED),
+            ComplaintStatus.RESOLVED, Set.of(ComplaintStatus.REOPENED),
+            ComplaintStatus.REOPENED, Set.of(ComplaintStatus.ASSIGNED)
+    );
+
     private final ComplaintRepository complaintRepository;
     private final CategoryRepository categoryRepository;
+    private final UserRepository userRepository;
     private final ComplaintStatusHistoryRepository historyRepository;
+    private final FeedbackRepository feedbackRepository;
     private final FileStorageService fileStorageService;
     private final CurrentUserUtil currentUserUtil;
 
@@ -81,15 +106,7 @@ public class ComplaintService {
         complaint = complaintRepository.saveAndFlush(complaint);
         complaint.setTrackingId(formatTrackingId(complaint.getCreatedAt().getYear(), complaint.getId()));
 
-        ComplaintStatusHistory history = ComplaintStatusHistory.builder()
-                .complaint(complaint)
-                .oldStatus(null)
-                .newStatus(ComplaintStatus.SUBMITTED)
-                .changedBy(citizen)
-                .remarks("Complaint registered")
-                .changedAt(now)
-                .build();
-        historyRepository.save(history);
+        recordHistory(complaint, null, ComplaintStatus.SUBMITTED, citizen, "Complaint registered");
 
         return toComplaintResponse(complaint);
     }
@@ -97,48 +114,219 @@ public class ComplaintService {
     @Transactional
     public ComplaintResponse uploadImage(Long complaintId, MultipartFile file) {
         User citizen = currentUserUtil.getCurrentUser();
-        Complaint complaint = complaintRepository.findDetailedById(complaintId)
-                .orElseThrow(() -> new ResourceNotFoundException("Complaint not found with id: " + complaintId));
+        Complaint complaint = findDetailedComplaint(complaintId);
 
         if (!complaint.getCitizen().getId().equals(citizen.getId())) {
             throw new AccessDeniedException("Only the complaint owner can upload an image");
         }
 
-        String imageUrl = fileStorageService.storeImage(file);
-        complaint.setImageUrl(imageUrl);
+        complaint.setImageUrl(fileStorageService.storeImage(file));
+        return toComplaintResponse(complaint);
+    }
+
+    @Transactional
+    public ComplaintResponse assignComplaint(Long complaintId, AssignComplaintRequest request) {
+        User admin = currentUserUtil.getCurrentUser();
+        Complaint complaint = findDetailedComplaint(complaintId);
+
+        if (admin.getRole() == Role.STATE_ADMIN) {
+            if (admin.getState() == null || !complaint.getState().getId().equals(admin.getState().getId())) {
+                throw new AccessDeniedException("State admins can only assign complaints in their own state");
+            }
+        }
+
+        ComplaintStatus oldStatus = complaint.getStatus();
+        validateTransition(oldStatus, ComplaintStatus.ASSIGNED);
+
+        User officer = userRepository.findWithDetailsById(request.getOfficerId())
+                .orElseThrow(() -> new ResourceNotFoundException("Officer not found with id: " + request.getOfficerId()));
+
+        if (officer.getRole() != Role.OFFICER || !officer.isEnabled()) {
+            throw new BadRequestException("Selected user is not an active officer");
+        }
+        if (officer.getDepartment() == null
+                || !officer.getDepartment().getId().equals(complaint.getCategory().getDepartment().getId())) {
+            throw new BadRequestException("Officer must belong to the same department as the complaint category");
+        }
+        if (officer.getState() == null
+                || !officer.getState().getId().equals(complaint.getState().getId())) {
+            throw new BadRequestException("Officer must belong to the same state as the complaint");
+        }
+
+        complaint.setAssignedOfficer(officer);
+        complaint.setStatus(ComplaintStatus.ASSIGNED);
+
+        String remarks = StringUtils.hasText(request.getRemarks())
+                ? request.getRemarks().trim()
+                : "Assigned to " + officer.getName();
+        recordHistory(complaint, oldStatus, ComplaintStatus.ASSIGNED, admin, remarks);
 
         return toComplaintResponse(complaint);
+    }
+
+    @Transactional
+    public ComplaintResponse updateStatus(Long complaintId, UpdateStatusRequest request) {
+        User officer = currentUserUtil.getCurrentUser();
+        ComplaintStatus newStatus = request.getNewStatus();
+        if (newStatus != ComplaintStatus.IN_PROGRESS && newStatus != ComplaintStatus.RESOLVED) {
+            throw new BadRequestException("Officers can only set status to IN_PROGRESS or RESOLVED");
+        }
+
+        Complaint complaint = findDetailedComplaint(complaintId);
+        if (complaint.getAssignedOfficer() == null
+                || !complaint.getAssignedOfficer().getId().equals(officer.getId())) {
+            throw new AccessDeniedException("You can only update complaints assigned to you");
+        }
+
+        String trimmedRemarks = request.getRemarks() != null ? request.getRemarks().trim() : "";
+        if (newStatus == ComplaintStatus.RESOLVED && trimmedRemarks.length() < 10) {
+            throw new BadRequestException("Remarks of at least 10 characters are required when resolving a complaint");
+        }
+
+        ComplaintStatus oldStatus = complaint.getStatus();
+        validateTransition(oldStatus, newStatus);
+
+        complaint.setStatus(newStatus);
+        if (newStatus == ComplaintStatus.RESOLVED) {
+            complaint.setResolvedAt(LocalDateTime.now());
+        }
+
+        String remarks = StringUtils.hasText(trimmedRemarks) ? trimmedRemarks : "Work started on complaint";
+        recordHistory(complaint, oldStatus, newStatus, officer, remarks);
+
+        return toComplaintResponse(complaint);
+    }
+
+    @Transactional
+    public ComplaintResponse reopenComplaint(Long complaintId, ReopenComplaintRequest request) {
+        User citizen = currentUserUtil.getCurrentUser();
+        Complaint complaint = findDetailedComplaint(complaintId);
+
+        if (!complaint.getCitizen().getId().equals(citizen.getId())) {
+            throw new AccessDeniedException("Only the complaint owner can reopen this complaint");
+        }
+
+        ComplaintStatus oldStatus = complaint.getStatus();
+        validateTransition(oldStatus, ComplaintStatus.REOPENED);
+
+        if (complaint.getResolvedAt() == null
+                || complaint.getResolvedAt().isBefore(LocalDateTime.now().minusDays(7))) {
+            throw new BadRequestException("Complaints can only be reopened within 7 days of resolution");
+        }
+
+        complaint.setStatus(ComplaintStatus.REOPENED);
+        complaint.setEscalated(false);
+        complaint.setResolvedAt(null);
+
+        recordHistory(complaint, oldStatus, ComplaintStatus.REOPENED, citizen, request.getReason().trim());
+
+        return toComplaintResponse(complaint);
+    }
+
+    @Transactional
+    public FeedbackResponse submitFeedback(Long complaintId, FeedbackRequest request) {
+        User citizen = currentUserUtil.getCurrentUser();
+        Complaint complaint = findDetailedComplaint(complaintId);
+
+        if (!complaint.getCitizen().getId().equals(citizen.getId())) {
+            throw new AccessDeniedException("Only the complaint owner can submit feedback");
+        }
+        if (complaint.getStatus() != ComplaintStatus.RESOLVED) {
+            throw new BadRequestException("Feedback can only be submitted for resolved complaints");
+        }
+        if (feedbackRepository.existsByComplaintId(complaint.getId())) {
+            throw new DuplicateResourceException("Feedback already exists for this complaint");
+        }
+
+        Feedback feedback = Feedback.builder()
+                .complaint(complaint)
+                .rating(request.getRating())
+                .comment(StringUtils.hasText(request.getComment()) ? request.getComment().trim() : null)
+                .build();
+
+        Feedback saved = feedbackRepository.save(feedback);
+        return FeedbackResponse.builder()
+                .id(saved.getId())
+                .complaintId(complaint.getId())
+                .trackingId(complaint.getTrackingId())
+                .rating(saved.getRating())
+                .comment(saved.getComment())
+                .createdAt(saved.getCreatedAt())
+                .build();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<ComplaintResponse> getMyComplaints(int page, int size, ComplaintStatus status) {
         User citizen = currentUserUtil.getCurrentUser();
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), 50);
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
 
         Page<Complaint> complaintPage = status != null
                 ? complaintRepository.findByCitizenIdAndStatus(citizen.getId(), status, pageable)
                 : complaintRepository.findByCitizenId(citizen.getId(), pageable);
 
-        return PageResponse.<ComplaintResponse>builder()
-                .content(complaintPage.getContent().stream().map(this::toComplaintResponse).toList())
-                .page(complaintPage.getNumber())
-                .size(complaintPage.getSize())
-                .totalElements(complaintPage.getTotalElements())
-                .totalPages(complaintPage.getTotalPages())
-                .last(complaintPage.isLast())
-                .build();
+        return toPageResponse(complaintPage);
     }
 
     @Transactional(readOnly = true)
-    public ComplaintResponse getComplaintById(Long id) {
+    public PageResponse<ComplaintResponse> getOfficerComplaints(int page, int size, ComplaintStatus status) {
+        User officer = currentUserUtil.getCurrentUser();
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Direction.ASC, "slaDeadline")
+        );
+
+        Page<Complaint> complaintPage = status != null
+                ? complaintRepository.findByAssignedOfficerIdAndStatus(officer.getId(), status, pageable)
+                : complaintRepository.findByAssignedOfficerId(officer.getId(), pageable);
+
+        return toPageResponse(complaintPage);
+    }
+
+    @Transactional(readOnly = true)
+    public ComplaintDetailResponse getComplaintById(Long id) {
         User currentUser = currentUserUtil.getCurrentUser();
-        Complaint complaint = complaintRepository.findDetailedById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Complaint not found with id: " + id));
+        Complaint complaint = findDetailedComplaint(id);
 
         validateReadAccess(complaint, currentUser);
-        return toComplaintResponse(complaint);
+
+        List<StatusHistoryResponse> history = historyRepository
+                .findByComplaintIdOrderByChangedAtAsc(complaint.getId())
+                .stream()
+                .map(entry -> StatusHistoryResponse.builder()
+                        .oldStatus(entry.getOldStatus())
+                        .newStatus(entry.getNewStatus())
+                        .changedBy(entry.getChangedBy() != null ? entry.getChangedBy().getName() : "System")
+                        .remarks(entry.getRemarks())
+                        .changedAt(entry.getChangedAt())
+                        .build())
+                .toList();
+
+        return ComplaintDetailResponse.builder()
+                .id(complaint.getId())
+                .trackingId(complaint.getTrackingId())
+                .title(complaint.getTitle())
+                .description(complaint.getDescription())
+                .category(complaint.getCategory().getName())
+                .department(complaint.getCategory().getDepartment().getName())
+                .state(complaint.getState().getName())
+                .status(complaint.getStatus())
+                .priority(complaint.getPriority())
+                .address(complaint.getAddress())
+                .latitude(complaint.getLatitude())
+                .longitude(complaint.getLongitude())
+                .imageUrl(complaint.getImageUrl())
+                .assignedOfficerName(complaint.getAssignedOfficer() != null
+                        ? complaint.getAssignedOfficer().getName() : null)
+                .slaDeadline(complaint.getSlaDeadline())
+                .createdAt(complaint.getCreatedAt())
+                .resolvedAt(complaint.getResolvedAt())
+                .history(history)
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -185,11 +373,55 @@ public class ComplaintService {
         return String.format("SC-%d-%06d", year, id);
     }
 
-    // Officer, STATE_ADMIN, and SUPER_ADMIN read rules will be expanded here in Step 5.
+    private Complaint findDetailedComplaint(Long id) {
+        return complaintRepository.findDetailedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Complaint not found with id: " + id));
+    }
+
+    private void validateTransition(ComplaintStatus from, ComplaintStatus to) {
+        Set<ComplaintStatus> allowed = ALLOWED_TRANSITIONS.getOrDefault(from, Set.of());
+        if (!allowed.contains(to)) {
+            throw new BadRequestException("Cannot move from " + from + " to " + to);
+        }
+    }
+
+    private void recordHistory(Complaint complaint,
+                               ComplaintStatus oldStatus,
+                               ComplaintStatus newStatus,
+                               User changedBy,
+                               String remarks) {
+        historyRepository.save(ComplaintStatusHistory.builder()
+                .complaint(complaint)
+                .oldStatus(oldStatus)
+                .newStatus(newStatus)
+                .changedBy(changedBy)
+                .remarks(remarks)
+                .build());
+    }
+
     private void validateReadAccess(Complaint complaint, User user) {
-        if (!complaint.getCitizen().getId().equals(user.getId())) {
+        boolean allowed = switch (user.getRole()) {
+            case SUPER_ADMIN -> true;
+            case STATE_ADMIN -> user.getState() != null
+                    && complaint.getState().getId().equals(user.getState().getId());
+            case OFFICER -> complaint.getAssignedOfficer() != null
+                    && complaint.getAssignedOfficer().getId().equals(user.getId());
+            case CITIZEN -> complaint.getCitizen().getId().equals(user.getId());
+        };
+        if (!allowed) {
             throw new AccessDeniedException("You do not have permission to view this complaint");
         }
+    }
+
+    private PageResponse<ComplaintResponse> toPageResponse(Page<Complaint> complaintPage) {
+        return PageResponse.<ComplaintResponse>builder()
+                .content(complaintPage.getContent().stream().map(this::toComplaintResponse).toList())
+                .page(complaintPage.getNumber())
+                .size(complaintPage.getSize())
+                .totalElements(complaintPage.getTotalElements())
+                .totalPages(complaintPage.getTotalPages())
+                .last(complaintPage.isLast())
+                .build();
     }
 
     private ComplaintResponse toComplaintResponse(Complaint complaint) {
@@ -207,8 +439,11 @@ public class ComplaintService {
                 .latitude(complaint.getLatitude())
                 .longitude(complaint.getLongitude())
                 .imageUrl(complaint.getImageUrl())
+                .assignedOfficerName(complaint.getAssignedOfficer() != null
+                        ? complaint.getAssignedOfficer().getName() : null)
                 .slaDeadline(complaint.getSlaDeadline())
                 .createdAt(complaint.getCreatedAt())
+                .resolvedAt(complaint.getResolvedAt())
                 .build();
     }
 }

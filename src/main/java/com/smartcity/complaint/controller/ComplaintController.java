@@ -1,9 +1,15 @@
 package com.smartcity.complaint.controller;
 
+import com.smartcity.complaint.dto.AssignComplaintRequest;
+import com.smartcity.complaint.dto.ComplaintDetailResponse;
 import com.smartcity.complaint.dto.ComplaintResponse;
 import com.smartcity.complaint.dto.CreateComplaintRequest;
+import com.smartcity.complaint.dto.FeedbackRequest;
+import com.smartcity.complaint.dto.FeedbackResponse;
 import com.smartcity.complaint.dto.PageResponse;
 import com.smartcity.complaint.dto.PublicComplaintTrackResponse;
+import com.smartcity.complaint.dto.ReopenComplaintRequest;
+import com.smartcity.complaint.dto.UpdateStatusRequest;
 import com.smartcity.complaint.entity.ComplaintStatus;
 import com.smartcity.complaint.service.ComplaintService;
 import jakarta.validation.Valid;
@@ -15,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +48,34 @@ public class ComplaintController {
         return ResponseEntity.ok(complaintService.uploadImage(id, file));
     }
 
+    @PutMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ComplaintResponse> assignComplaint(@PathVariable Long id,
+                                                             @Valid @RequestBody AssignComplaintRequest request) {
+        return ResponseEntity.ok(complaintService.assignComplaint(id, request));
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('OFFICER')")
+    public ResponseEntity<ComplaintResponse> updateStatus(@PathVariable Long id,
+                                                          @Valid @RequestBody UpdateStatusRequest request) {
+        return ResponseEntity.ok(complaintService.updateStatus(id, request));
+    }
+
+    @PutMapping("/{id}/reopen")
+    @PreAuthorize("hasRole('CITIZEN')")
+    public ResponseEntity<ComplaintResponse> reopenComplaint(@PathVariable Long id,
+                                                             @Valid @RequestBody ReopenComplaintRequest request) {
+        return ResponseEntity.ok(complaintService.reopenComplaint(id, request));
+    }
+
+    @PostMapping("/{id}/feedback")
+    @PreAuthorize("hasRole('CITIZEN')")
+    public ResponseEntity<FeedbackResponse> submitFeedback(@PathVariable Long id,
+                                                           @Valid @RequestBody FeedbackRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(complaintService.submitFeedback(id, request));
+    }
+
     @GetMapping("/my")
     @PreAuthorize("hasRole('CITIZEN')")
     public ResponseEntity<PageResponse<ComplaintResponse>> getMyComplaints(
@@ -50,8 +85,17 @@ public class ComplaintController {
         return ResponseEntity.ok(complaintService.getMyComplaints(page, size, status));
     }
 
+    @GetMapping("/officer/my")
+    @PreAuthorize("hasRole('OFFICER')")
+    public ResponseEntity<PageResponse<ComplaintResponse>> getOfficerComplaints(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) ComplaintStatus status) {
+        return ResponseEntity.ok(complaintService.getOfficerComplaints(page, size, status));
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<ComplaintResponse> getComplaintById(@PathVariable Long id) {
+    public ResponseEntity<ComplaintDetailResponse> getComplaintById(@PathVariable Long id) {
         return ResponseEntity.ok(complaintService.getComplaintById(id));
     }
 

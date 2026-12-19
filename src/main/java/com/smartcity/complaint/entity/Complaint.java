@@ -82,6 +82,9 @@ public class Complaint {
     @Builder.Default
     private int escalationLevel = 0;
 
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

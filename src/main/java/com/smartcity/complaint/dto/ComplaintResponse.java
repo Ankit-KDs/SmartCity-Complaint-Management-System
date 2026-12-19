@@ -26,6 +26,8 @@ public class ComplaintResponse {
     private final Double latitude;
     private final Double longitude;
     private final String imageUrl;
+    private final String assignedOfficerName;
     private final LocalDateTime slaDeadline;
     private final LocalDateTime createdAt;
+    private final LocalDateTime resolvedAt;
 }
