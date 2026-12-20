@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   Search,
   Shield,
   User as UserIcon,
@@ -19,7 +20,9 @@ import {
 } from 'lucide-react';
 import { LogoMark } from '../components/LogoMark';
 import { Modal } from '../components/Modal';
+import { useLive } from '../context/LiveContext';
 import { useAuth } from '../hooks/useAuth';
+import { formatFullDate, formatRelativeTime, formatStatusLabel } from '../utils/dateUtils';
 import { ROLE_LABELS, ROLES, getRoleHomePath } from '../utils/roles';
 
 function getNavGroups(role) {
@@ -97,11 +100,15 @@ function getPageTitle(pathname, navGroups) {
       }
     }
   }
+  if (pathname.startsWith('/citizen/complaints/')) {
+    return 'Complaint Details';
+  }
   return 'Dashboard';
 }
 
 export function DashboardLayout() {
   const { user, logout } = useAuth();
+  const { notifications, unreadCount, markAllAsRead, liveStatus } = useLive();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -110,6 +117,7 @@ export function DashboardLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -119,6 +127,12 @@ export function DashboardLayout() {
   const pageTitle = getPageTitle(location.pathname, navGroups);
   const initials = getInitials(user?.name);
   const roleLabel = ROLE_LABELS[user?.role] || user?.role;
+
+  useEffect(() => {
+    if (!liveStatus.active && notifications.length === 0) return undefined;
+    const timer = window.setInterval(() => setNowTick(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [liveStatus.active, notifications.length]);
 
   useEffect(() => {
     function handleOutsideClick(e) {
@@ -242,7 +256,7 @@ export function DashboardLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-bordergray bg-white">
-          <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -259,8 +273,41 @@ export function DashboardLayout() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              {liveStatus.active && (
+                <div className="flex items-center gap-2 rounded-md border border-bordergray bg-canvas px-2.5 py-1 text-xs text-slate-600">
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
+                  </span>
+                  <span className="font-medium text-emerald-700">Live</span>
+                  {liveStatus.updatedAt && (
+                    <span
+                      className="hidden text-slate-500 sm:inline"
+                      title={formatFullDate(liveStatus.updatedAt)}
+                    >
+                      · Updated {formatRelativeTime(liveStatus.updatedAt, nowTick)}
+                    </span>
+                  )}
+                  {liveStatus.onRefresh && (
+                    <button
+                      type="button"
+                      onClick={liveStatus.onRefresh}
+                      disabled={liveStatus.isFetching}
+                      aria-label="Refresh data"
+                      title="Refresh now"
+                      className="rounded p-0.5 text-slate-500 transition-colors duration-150 hover:bg-white hover:text-navy disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${liveStatus.isFetching ? 'animate-spin' : ''}`}
+                        strokeWidth={1.75}
+                      />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <form onSubmit={handleSearchSubmit} className="relative hidden lg:block">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
                   strokeWidth={1.75}
@@ -271,7 +318,7 @@ export function DashboardLayout() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Track ID (e.g. SC-2026-000001)"
                   aria-label="Track complaint by ID"
-                  className="w-60 rounded-lg border border-bordergray bg-canvas py-1.5 pl-9 pr-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:border-navy focus:bg-white focus:outline-none"
+                  className="w-56 rounded-lg border border-bordergray bg-canvas py-1.5 pl-9 pr-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:border-navy focus:bg-white focus:outline-none"
                 />
               </form>
 
@@ -283,18 +330,64 @@ export function DashboardLayout() {
                   className="relative rounded-md border border-bordergray bg-white p-2 text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900"
                 >
                   <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                  <span
-                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent"
-                    aria-hidden="true"
-                  />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-72 rounded-lg border border-bordergray bg-white p-4 shadow-sm">
-                    <p className="text-sm font-semibold text-slate-900">Notifications</p>
-                    <p className="mt-1 text-[13px] text-slate-500">
-                      SLA alerts and status updates appear here once complaint feeds are connected.
-                    </p>
+                  <div className="absolute right-0 mt-2 w-80 rounded-lg border border-bordergray bg-white shadow-sm">
+                    <div className="flex items-center justify-between border-b border-bordergray px-4 py-3">
+                      <span className="text-sm font-semibold text-slate-900">Notifications</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllAsRead}
+                          className="text-xs font-medium text-navy hover:underline"
+                        >
+                          Mark all as read
+                        </button>
+                      )}
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-6 text-center text-[13px] text-slate-500">
+                        No status updates yet. Live polling checks for changes every 15 seconds.
+                      </div>
+                    ) : (
+                      <ul className="max-h-72 divide-y divide-bordergray overflow-y-auto">
+                        {notifications.map((item) => (
+                          <li key={item.id}>
+                            <Link
+                              to={`/citizen/complaints/${item.complaintId}`}
+                              onClick={() => setNotifOpen(false)}
+                              className={`block px-4 py-3 text-sm transition-colors duration-150 hover:bg-slate-50 ${
+                                !item.read ? 'bg-amber-50/50' : ''
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="font-medium text-slate-900">
+                                  {item.trackingId} is now {formatStatusLabel(item.newStatus)}
+                                </span>
+                                {!item.read && (
+                                  <span
+                                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+                              <p
+                                className="mt-0.5 text-xs text-slate-500"
+                                title={formatFullDate(item.timestamp)}
+                              >
+                                {formatRelativeTime(item.timestamp, nowTick)}
+                              </p>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
               </div>

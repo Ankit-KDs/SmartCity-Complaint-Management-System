@@ -3,10 +3,13 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
+import { LiveProvider } from './context/LiveContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { PublicLayout } from './layouts/PublicLayout';
 import { AdminHomePage } from './pages/AdminHomePage';
 import { CitizenHomePage } from './pages/CitizenHomePage';
+import { CitizenNewComplaintPage } from './pages/CitizenNewComplaintPage';
+import { ComplaintDetailPage } from './pages/ComplaintDetailPage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -29,53 +32,58 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<PublicLayout />}>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/track" element={<TrackPage />} />
-              <Route path="/track/:trackingId" element={<TrackPage />} />
-              <Route path="/unauthorized" element={<UnauthorizedPage />} />
-            </Route>
-
-            <Route element={<ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />}>
-              <Route element={<DashboardLayout />}>
-                <Route path="/citizen" element={<CitizenHomePage />} />
+        <LiveProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<PublicLayout />}>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/track" element={<TrackPage />} />
+                <Route path="/track/:trackingId" element={<TrackPage />} />
+                <Route path="/unauthorized" element={<UnauthorizedPage />} />
               </Route>
-            </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={[ROLES.OFFICER]} />}>
-              <Route element={<DashboardLayout />}>
-                <Route path="/officer" element={<OfficerHomePage />} />
+              <Route element={<ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />}>
+                <Route element={<DashboardLayout />}>
+                  <Route path="/citizen" element={<CitizenHomePage />} />
+                  <Route path="/citizen/new" element={<CitizenNewComplaintPage />} />
+                  <Route path="/citizen/complaints" element={<CitizenHomePage />} />
+                  <Route path="/citizen/complaints/:id" element={<ComplaintDetailPage />} />
+                </Route>
               </Route>
-            </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={[ROLES.STATE_ADMIN, ROLES.SUPER_ADMIN]} />}>
-              <Route element={<DashboardLayout />}>
-                <Route path="/admin" element={<AdminHomePage />} />
+              <Route element={<ProtectedRoute allowedRoles={[ROLES.OFFICER]} />}>
+                <Route element={<DashboardLayout />}>
+                  <Route path="/officer" element={<OfficerHomePage />} />
+                </Route>
               </Route>
-            </Route>
 
-            <Route element={<PublicLayout />}>
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
+              <Route element={<ProtectedRoute allowedRoles={[ROLES.STATE_ADMIN, ROLES.SUPER_ADMIN]} />}>
+                <Route element={<DashboardLayout />}>
+                  <Route path="/admin" element={<AdminHomePage />} />
+                </Route>
+              </Route>
 
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            style: {
-              borderRadius: '8px',
-              border: '1px solid #E2E8F0',
-              background: '#FFFFFF',
-              color: '#0F172A',
-              fontSize: '14px',
-            },
-          }}
-        />
+              <Route element={<PublicLayout />}>
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                borderRadius: '8px',
+                border: '1px solid #E2E8F0',
+                background: '#FFFFFF',
+                color: '#0F172A',
+                fontSize: '14px',
+              },
+            }}
+          />
+        </LiveProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
