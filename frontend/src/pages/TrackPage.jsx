@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { complaintApi } from '../api/complaintApi';
 import { Button } from '../components/Button';
@@ -7,8 +8,12 @@ import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Input } from '../components/Input';
 import { PriorityBadge } from '../components/PriorityBadge';
+import { RelativeTime } from '../components/RelativeTime';
 import { SkeletonCard } from '../components/Skeleton';
+import { SlaChip } from '../components/SlaChip';
 import { StatusBadge } from '../components/StatusBadge';
+import { Timeline } from '../components/Timeline';
+import { formatFullDate } from '../utils/dateUtils';
 import { extractApiErrorMessage } from '../utils/validators';
 
 export function TrackPage() {
@@ -16,44 +21,17 @@ export function TrackPage() {
   const navigate = useNavigate();
 
   const [inputId, setInputId] = useState(paramId || '');
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     setInputId(paramId || '');
-    if (!paramId) {
-      setResult(null);
-      setError('');
-      return;
-    }
-
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const data = await complaintApi.trackByTrackingId(paramId.trim());
-        if (active) {
-          setResult(data);
-        }
-      } catch (err) {
-        if (active) {
-          setResult(null);
-          setError(extractApiErrorMessage(err, 'Complaint not found'));
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    load();
-    return () => {
-      active = false;
-    };
   }, [paramId]);
+
+  const trackQuery = useQuery({
+    queryKey: ['public-track', paramId],
+    queryFn: () => complaintApi.trackByTrackingId(paramId.trim()),
+    enabled: Boolean(paramId?.trim()),
+    retry: false,
+  });
 
   function handleSearch(e) {
     e.preventDefault();
@@ -62,9 +40,14 @@ export function TrackPage() {
     navigate(`/track/${encodeURIComponent(trimmed)}`);
   }
 
+  const result = trackQuery.data;
+
   return (
-    <div className="space-y-6">
-      <Card title="Track your complaint" subtitle="Enter the complaint tracking ID issued at submission.">
+    <div className="mx-auto max-w-4xl space-y-6">
+      <Card
+        title="Track your complaint"
+        subtitle="Enter a tracking ID in the format SC-2026-000123 to view current status."
+      >
         <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <Input
@@ -72,7 +55,7 @@ export function TrackPage() {
               icon={Search}
               value={inputId}
               onChange={(e) => setInputId(e.target.value)}
-              placeholder="e.g. SC-2026-000001"
+              placeholder="e.g. SC-2026-000123"
             />
           </div>
           <Button type="submit" variant="accent">
@@ -81,57 +64,63 @@ export function TrackPage() {
         </form>
       </Card>
 
-      {loading && <SkeletonCard />}
+      {trackQuery.isLoading && <SkeletonCard />}
 
-      {!loading && error && <EmptyState icon={Search} title="Complaint not found" text={error} />}
+      {trackQuery.isError && (
+        <EmptyState
+          icon={Search}
+          title="Complaint not found"
+          text={`${extractApiErrorMessage(
+            trackQuery.error,
+            'No complaint matched that tracking ID.'
+          )} Check the format (for example, SC-2026-000123) and try again.`}
+        />
+      )}
 
-      {!loading && result && (
-        <Card
-          title={result.trackingId}
-          subtitle={`${result.department} · ${result.category}`}
-          action={
-            <div className="flex items-center gap-2">
-              <PriorityBadge priority={result.priority} />
-              <StatusBadge status={result.status} />
-            </div>
-          }
-        >
-          <div className="space-y-5">
-            <h3 className="text-base font-semibold text-slate-900">{result.title}</h3>
+      {!trackQuery.isLoading && !trackQuery.isError && result && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <Card
+              title={result.trackingId}
+              subtitle={`${result.department} Department · ${result.category}`}
+              action={
+                <div className="flex items-center gap-2">
+                  <PriorityBadge priority={result.priority} />
+                  <StatusBadge status={result.status} />
+                </div>
+              }
+            >
+              <div className="space-y-4">
+                <h2 className="text-base font-semibold text-slate-900">{result.title}</h2>
 
-            <div className="grid gap-4 rounded-lg border border-bordergray bg-canvas p-4 text-sm sm:grid-cols-2">
-              <div>
-                <p className="text-[13px] text-slate-500">Submitted</p>
-                <p className="mt-0.5 font-medium text-slate-900">
-                  {new Date(result.createdAt).toLocaleString()}
-                </p>
+                <dl className="grid gap-4 rounded-lg border border-bordergray bg-canvas p-4 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[13px] text-slate-500">Submitted</dt>
+                    <dd className="mt-0.5 font-medium text-slate-900">
+                      <RelativeTime date={result.createdAt} />
+                    </dd>
+                    <dd className="text-xs text-slate-500">{formatFullDate(result.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[13px] text-slate-500">SLA due</dt>
+                    <dd className="mt-1">
+                      <SlaChip slaDeadline={result.slaDeadline} status={result.status} />
+                    </dd>
+                    <dd className="mt-1 text-xs text-slate-500">
+                      {formatFullDate(result.slaDeadline)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <div>
-                <p className="text-[13px] text-slate-500">SLA Deadline</p>
-                <p className="mt-0.5 font-medium text-slate-900">
-                  {new Date(result.slaDeadline).toLocaleString()}
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-bordergray pt-4">
-              <h4 className="mb-3 text-sm font-semibold text-slate-900">Status history</h4>
-              <ul className="space-y-2.5">
-                {result.history?.map((entry, idx) => (
-                  <li key={idx} className="rounded-lg border border-bordergray bg-canvas px-4 py-3 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <StatusBadge status={entry.newStatus} />
-                      <span className="text-xs text-slate-500">
-                        {new Date(entry.changedAt).toLocaleString()}
-                      </span>
-                    </div>
-                    {entry.remarks && <p className="mt-1.5 text-slate-700">{entry.remarks}</p>}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </Card>
           </div>
-        </Card>
+
+          <div className="lg:col-span-6">
+            <Card title="Status timeline" subtitle="Most recent updates shown first">
+              <Timeline history={result.history} showChangedBy={false} />
+            </Card>
+          </div>
+        </div>
       )}
     </div>
   );

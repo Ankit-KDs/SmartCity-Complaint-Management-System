@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { LocateFixed } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button } from './Button';
+import { ensureLeafletDefaultIcon } from '../utils/leafletIcon';
 
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+ensureLeafletDefaultIcon();
 
 const STATE_CAPITALS = {
   maharashtra: [19.076, 72.8777],
