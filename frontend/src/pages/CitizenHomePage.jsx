@@ -76,7 +76,7 @@ function EmptyComplaintsIllustration() {
 
 export function CitizenHomePage() {
   const { user } = useAuth();
-  const { addNotifications, setLiveStatus } = useLive();
+  const { addNotifications, setLiveStatus, shouldEmitEvent } = useLive();
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
@@ -205,17 +205,20 @@ export function CitizenHomePage() {
       for (const item of currentList) {
         const prevStatus = prevMap.get(item.id);
         if (prevStatus && prevStatus !== item.status) {
-          const label = formatStatusLabel(item.status);
-          toast.success(`${item.trackingId} is now ${label}`);
-          newUpdates.push({
-            id: `${item.id}-${item.status}-${Date.now()}`,
-            complaintId: item.id,
-            trackingId: item.trackingId,
-            oldStatus: prevStatus,
-            newStatus: item.status,
-            timestamp: new Date().toISOString(),
-            read: false,
-          });
+          const eventType = item.status === 'ASSIGNED' ? 'COMPLAINT_ASSIGNED' : 'STATUS_UPDATED';
+          if (shouldEmitEvent(`${item.id}-${item.status}-${eventType}`)) {
+            const label = formatStatusLabel(item.status);
+            toast.success(`${item.trackingId} is now ${label}`);
+            newUpdates.push({
+              id: `${item.id}-${item.status}-${Date.now()}`,
+              complaintId: item.id,
+              trackingId: item.trackingId,
+              oldStatus: prevStatus,
+              newStatus: item.status,
+              timestamp: new Date().toISOString(),
+              read: false,
+            });
+          }
         }
       }
       if (newUpdates.length > 0) {
@@ -228,7 +231,7 @@ export function CitizenHomePage() {
       nextMap.set(item.id, item.status);
     }
     prevStatusesRef.current = nextMap;
-  }, [liveListQuery.data, addNotifications]);
+  }, [liveListQuery.data, addNotifications, shouldEmitEvent]);
 
   const filteredSearchRows = useMemo(() => {
     if (!hasSearch) return [];

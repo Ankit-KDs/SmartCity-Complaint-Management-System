@@ -58,6 +58,9 @@ class ComplaintServiceTest {
     @Mock
     private AccessGuard accessGuard;
 
+    @Mock
+    private RealtimeEventService realtimeEventService;
+
     @InjectMocks
     private ComplaintService complaintService;
 

@@ -28,6 +28,7 @@ public class SlaEscalationService {
     private final ComplaintRepository complaintRepository;
     private final ComplaintStatusHistoryRepository historyRepository;
     private final PlatformTransactionManager transactionManager;
+    private final RealtimeEventService realtimeEventService;
 
     public EscalationRunResponse escalateOverdueComplaints() {
         LocalDateTime now = LocalDateTime.now();
@@ -95,6 +96,15 @@ public class SlaEscalationService {
         if (!updatedComplaints.isEmpty()) {
             complaintRepository.saveAll(updatedComplaints);
             historyRepository.saveAll(historyRows);
+            if (realtimeEventService != null) {
+                for (Complaint updated : updatedComplaints) {
+                    realtimeEventService.publishComplaintEvent(
+                            updated,
+                            "SLA_ESCALATED",
+                            updated.getTrackingId() + " escalated to level " + updated.getEscalationLevel()
+                    );
+                }
+            }
         }
         return updatedComplaints.size();
     }

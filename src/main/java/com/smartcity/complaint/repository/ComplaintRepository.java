@@ -150,7 +150,7 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
                                 @Param("now") LocalDateTime now,
                                 @Param("resolvedStatus") ComplaintStatus resolvedStatus);
 
-    @EntityGraph(attributePaths = {"category", "category.department", "state", "assignedOfficer"})
+    @EntityGraph(attributePaths = {"category", "category.department", "state", "citizen", "assignedOfficer"})
     @Query("SELECT c FROM Complaint c WHERE c.slaDeadline < :now AND c.status <> :resolvedStatus ORDER BY c.id ASC")
     List<Complaint> findOverdueCandidates(@Param("now") LocalDateTime now,
                                           @Param("resolvedStatus") ComplaintStatus resolvedStatus);

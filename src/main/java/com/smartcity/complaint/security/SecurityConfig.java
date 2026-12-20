@@ -45,7 +45,7 @@ public class SecurityConfig {
                         // /api/auth/me requires an authenticated user even though register/login are public.
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/auth/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/complaints/track/**", "/uploads/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/states", "/api/complaints/track/**", "/uploads/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

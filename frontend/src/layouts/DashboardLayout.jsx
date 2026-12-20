@@ -100,10 +100,22 @@ function getPageTitle(pathname, navGroups) {
       }
     }
   }
-  if (pathname.startsWith('/citizen/complaints/')) {
+  if (
+    pathname.startsWith('/citizen/complaints/') ||
+    pathname.startsWith('/officer/complaints/') ||
+    pathname.startsWith('/admin/complaints/')
+  ) {
     return 'Complaint Details';
   }
   return 'Dashboard';
+}
+
+function getComplaintDetailPath(role, complaintId) {
+  if (role === ROLES.OFFICER) return `/officer/complaints/${complaintId}`;
+  if (role === ROLES.STATE_ADMIN || role === ROLES.SUPER_ADMIN) {
+    return `/admin/complaints/${complaintId}`;
+  }
+  return `/citizen/complaints/${complaintId}`;
 }
 
 export function DashboardLayout() {
@@ -360,7 +372,7 @@ export function DashboardLayout() {
                         {notifications.map((item) => (
                           <li key={item.id}>
                             <Link
-                              to={`/citizen/complaints/${item.complaintId}`}
+                              to={getComplaintDetailPath(user?.role, item.complaintId)}
                               onClick={() => setNotifOpen(false)}
                               className={`block px-4 py-3 text-sm transition-colors duration-150 hover:bg-slate-50 ${
                                 !item.read ? 'bg-amber-50/50' : ''
@@ -368,7 +380,8 @@ export function DashboardLayout() {
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <span className="font-medium text-slate-900">
-                                  {item.trackingId} is now {formatStatusLabel(item.newStatus)}
+                                  {item.message ||
+                                    `${item.trackingId} is now ${formatStatusLabel(item.newStatus)}`}
                                 </span>
                                 {!item.read && (
                                   <span

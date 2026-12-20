@@ -31,6 +31,9 @@ class SlaEscalationServiceTest {
     @Mock
     private ComplaintStatusHistoryRepository historyRepository;
 
+    @Mock
+    private RealtimeEventService realtimeEventService;
+
     @InjectMocks
     private SlaEscalationService slaEscalationService;
 

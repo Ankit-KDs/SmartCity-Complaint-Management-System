@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { complaintApi } from '../api/complaintApi';
+import { AssignOfficerModal } from '../components/AssignOfficerModal';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -20,6 +21,7 @@ import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { RelativeTime } from '../components/RelativeTime';
+import { ResolveComplaintModal } from '../components/ResolveComplaintModal';
 import { SkeletonCard } from '../components/Skeleton';
 import { SlaChip } from '../components/SlaChip';
 import { StatusBadge } from '../components/StatusBadge';
@@ -27,6 +29,7 @@ import { StatusStepper } from '../components/StatusStepper';
 import { Textarea } from '../components/Textarea';
 import { Timeline } from '../components/Timeline';
 import { useLive } from '../context/LiveContext';
+import { useAuth } from '../hooks/useAuth';
 import {
   formatFullDate,
   formatRelativeTime,
@@ -56,12 +59,23 @@ function readFeedbackFlag(complaintId) {
 
 export function ComplaintDetailPage() {
   const { id } = useParams();
+  const { isCitizen, isOfficer, isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const { setLiveStatus } = useLive();
+
+  const backPath = isOfficer
+    ? '/officer/complaints'
+    : isAdmin
+    ? '/admin/complaints'
+    : '/citizen/complaints';
 
   const prevStatusRef = useRef(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
+
+  const [startingWork, setStartingWork] = useState(false);
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -174,6 +188,24 @@ export function ComplaintDetailPage() {
     }
   }
 
+  async function handleStartWork(complaint) {
+    setStartingWork(true);
+    try {
+      await complaintApi.updateStatus(complaint.id, {
+        newStatus: 'IN_PROGRESS',
+        remarks: 'Field inspection started',
+      });
+      toast.success(`${complaint.trackingId} moved to In progress`);
+      queryClient.invalidateQueries({ queryKey: ['complaint-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['officer-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['officer-complaints'] });
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, 'Unable to update status'));
+    } finally {
+      setStartingWork(false);
+    }
+  }
+
   async function handleReopenSubmit(e) {
     e.preventDefault();
     const trimmed = reopenReason.trim();
@@ -240,10 +272,10 @@ export function ComplaintDetailPage() {
         }
         action={
           <Link
-            to="/citizen/complaints"
+            to={backPath}
             className="inline-block rounded-md bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark"
           >
-            Back to my complaints
+            Back to list
           </Link>
         }
       />
@@ -267,7 +299,7 @@ export function ComplaintDetailPage() {
             <PriorityBadge priority={c.priority} />
             <StatusBadge status={c.status} />
             <Link
-              to="/citizen/complaints"
+              to={backPath}
               className="inline-flex items-center gap-2 rounded-md border border-bordergray bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -350,7 +382,48 @@ export function ComplaintDetailPage() {
             </div>
           </Card>
 
-          {c.status === 'RESOLVED' && (
+          {isOfficer && (c.status === 'ASSIGNED' || c.status === 'IN_PROGRESS' || c.status === 'ESCALATED') && (
+            <Card title="Officer actions" subtitle="Update work status for this assigned complaint">
+              <div className="flex flex-wrap items-center gap-3">
+                {c.status === 'ASSIGNED' && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    loading={startingWork}
+                    onClick={() => handleStartWork(c)}
+                  >
+                    Start work
+                  </Button>
+                )}
+                {(c.status === 'IN_PROGRESS' || c.status === 'ESCALATED') && (
+                  <Button type="button" variant="accent" onClick={() => setResolveOpen(true)}>
+                    Mark resolved
+                  </Button>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {isAdmin && c.status !== 'RESOLVED' && (
+            <Card
+              title="Assignment"
+              subtitle="Assign or reassign this complaint to an active officer in the same state and department."
+              action={
+                <Button type="button" variant="accent" onClick={() => setAssignOpen(true)}>
+                  {c.assignedOfficerName ? 'Reassign officer' : 'Assign officer'}
+                </Button>
+              }
+            >
+              <p className="text-sm text-slate-600">
+                Current officer:{' '}
+                <strong className="font-medium text-slate-900">
+                  {c.assignedOfficerName || 'Unassigned'}
+                </strong>
+              </p>
+            </Card>
+          )}
+
+          {isCitizen && c.status === 'RESOLVED' && (
             <div className="space-y-6">
               {!feedbackGiven && (
                 <Card
@@ -495,6 +568,18 @@ export function ComplaintDetailPage() {
           />
         </form>
       </Modal>
+
+      <ResolveComplaintModal
+        complaint={c}
+        open={resolveOpen}
+        onClose={() => setResolveOpen(false)}
+      />
+
+      <AssignOfficerModal
+        complaint={c}
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+      />
     </div>
   );
 }

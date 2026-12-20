@@ -76,6 +76,7 @@ public class ComplaintService {
     private final FileStorageService fileStorageService;
     private final CurrentUserUtil currentUserUtil;
     private final AccessGuard accessGuard;
+    private final RealtimeEventService realtimeEventService;
 
     @Transactional
     public ComplaintResponse createComplaint(CreateComplaintRequest request) {
@@ -116,6 +117,7 @@ public class ComplaintService {
         complaint.setTrackingId(formatTrackingId(complaint.getCreatedAt().getYear(), complaint.getId()));
 
         recordHistory(complaint, null, ComplaintStatus.SUBMITTED, citizen, "Complaint registered");
+        publishEvent(complaint, "COMPLAINT_CREATED", complaint.getTrackingId() + " submitted");
 
         return toComplaintResponse(complaint);
     }
@@ -161,6 +163,7 @@ public class ComplaintService {
                 ? request.getRemarks().trim()
                 : "Assigned to " + officer.getName();
         recordHistory(complaint, oldStatus, ComplaintStatus.ASSIGNED, admin, remarks);
+        publishEvent(complaint, "COMPLAINT_ASSIGNED", complaint.getTrackingId() + " assigned to " + officer.getName());
 
         return toComplaintResponse(complaint);
     }
@@ -194,6 +197,8 @@ public class ComplaintService {
 
         String remarks = StringUtils.hasText(trimmedRemarks) ? trimmedRemarks : "Work started on complaint";
         recordHistory(complaint, oldStatus, newStatus, officer, remarks);
+        String label = newStatus == ComplaintStatus.RESOLVED ? "Resolved" : "In progress";
+        publishEvent(complaint, "STATUS_UPDATED", complaint.getTrackingId() + " is now " + label);
 
         return toComplaintResponse(complaint);
     }
@@ -219,6 +224,7 @@ public class ComplaintService {
         complaint.setResolvedAt(null);
 
         recordHistory(complaint, oldStatus, ComplaintStatus.REOPENED, citizen, request.getReason().trim());
+        publishEvent(complaint, "COMPLAINT_REOPENED", complaint.getTrackingId() + " was reopened");
 
         return toComplaintResponse(complaint);
     }
@@ -424,6 +430,12 @@ public class ComplaintService {
 
     public static String formatTrackingId(int year, long id) {
         return String.format("SC-%d-%06d", year, id);
+    }
+
+    private void publishEvent(Complaint complaint, String eventType, String message) {
+        if (realtimeEventService != null) {
+            realtimeEventService.publishComplaintEvent(complaint, eventType, message);
+        }
     }
 
     private Complaint findDetailedComplaint(Long id) {
