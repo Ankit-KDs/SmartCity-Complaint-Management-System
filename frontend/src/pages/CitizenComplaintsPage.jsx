@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlertCircle, FilePlus2, RefreshCw, Search, X } from 'lucide-react';
 import { complaintApi } from '../api/complaintApi';
@@ -29,9 +29,17 @@ const STATUS_OPTIONS = [
 
 export function CitizenComplaintsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('keyword') || '');
+
+  useEffect(() => {
+    const paramKeyword = searchParams.get('keyword') || '';
+    if (paramKeyword !== search) {
+      setSearch(paramKeyword);
+    }
+  }, [searchParams]);
 
   const complaintsQuery = useQuery({
     queryKey: ['my-complaints', page, PAGE_SIZE, statusFilter],
@@ -61,6 +69,7 @@ export function CitizenComplaintsPage() {
     setSearch('');
     setStatusFilter('');
     setPage(0);
+    setSearchParams({}, { replace: true });
   }
 
   const columns = [

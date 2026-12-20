@@ -3,17 +3,15 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   AlertTriangle,
   Bell,
-  Building2,
   ChevronDown,
   ClipboardList,
   FilePlus2,
-  FolderKanban,
   LayoutDashboard,
   LogOut,
   Menu,
   RefreshCw,
   Search,
-  Shield,
+  Settings,
   User as UserIcon,
   Users,
   X,
@@ -43,8 +41,8 @@ function getNavGroups(role) {
         {
           heading: 'Officer Desk',
           items: [
-            { label: 'Overview', to: '/officer', icon: LayoutDashboard },
-            { label: 'Assigned queue', to: '/officer/complaints', icon: ClipboardList },
+            { label: 'Dashboard', to: '/officer', icon: LayoutDashboard },
+            { label: 'My tasks', to: '/officer/tasks', icon: ClipboardList },
           ],
         },
       ];
@@ -54,8 +52,8 @@ function getNavGroups(role) {
           heading: 'Operations',
           items: [
             { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
-            { label: 'All complaints', to: '/admin/complaints', icon: ClipboardList },
-            { label: 'Escalated queue', to: '/admin/escalated', icon: AlertTriangle },
+            { label: 'Complaints', to: '/admin/complaints', icon: ClipboardList },
+            { label: 'Escalations', to: '/admin/escalations', icon: AlertTriangle },
             { label: 'Officers', to: '/admin/officers', icon: Users },
           ],
         },
@@ -66,18 +64,14 @@ function getNavGroups(role) {
           heading: 'Operations',
           items: [
             { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
-            { label: 'All complaints', to: '/admin/complaints', icon: ClipboardList },
-            { label: 'Escalated queue', to: '/admin/escalated', icon: AlertTriangle },
+            { label: 'Complaints', to: '/admin/complaints', icon: ClipboardList },
+            { label: 'Escalations', to: '/admin/escalations', icon: AlertTriangle },
             { label: 'Officers', to: '/admin/officers', icon: Users },
           ],
         },
         {
           heading: 'Administration',
-          items: [
-            { label: 'Departments', to: '/admin/departments', icon: Building2 },
-            { label: 'Categories', to: '/admin/categories', icon: FolderKanban },
-            { label: 'Users', to: '/admin/users', icon: Shield },
-          ],
+          items: [{ label: 'Manage', to: '/admin/manage', icon: Settings }],
         },
       ];
     default:
@@ -102,7 +96,7 @@ function getPageTitle(pathname, navGroups) {
   }
   if (
     pathname.startsWith('/citizen/complaints/') ||
-    pathname.startsWith('/officer/complaints/') ||
+    pathname.startsWith('/officer/tasks/') ||
     pathname.startsWith('/admin/complaints/')
   ) {
     return 'Complaint Details';
@@ -111,7 +105,7 @@ function getPageTitle(pathname, navGroups) {
 }
 
 function getComplaintDetailPath(role, complaintId) {
-  if (role === ROLES.OFFICER) return `/officer/complaints/${complaintId}`;
+  if (role === ROLES.OFFICER) return `/officer/tasks/${complaintId}`;
   if (role === ROLES.STATE_ADMIN || role === ROLES.SUPER_ADMIN) {
     return `/admin/complaints/${complaintId}`;
   }
@@ -169,7 +163,13 @@ export function DashboardLayout() {
     e.preventDefault();
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
-    navigate(`/track/${encodeURIComponent(trimmed)}`);
+    const targetPath =
+      user?.role === ROLES.STATE_ADMIN || user?.role === ROLES.SUPER_ADMIN
+        ? `/admin/complaints?keyword=${encodeURIComponent(trimmed)}`
+        : user?.role === ROLES.OFFICER
+        ? `/officer/tasks?keyword=${encodeURIComponent(trimmed)}`
+        : `/citizen/complaints?keyword=${encodeURIComponent(trimmed)}`;
+    navigate(targetPath);
     setSearchQuery('');
   }
 
@@ -328,8 +328,8 @@ export function DashboardLayout() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Track ID (e.g. SC-2026-000001)"
-                  aria-label="Track complaint by ID"
+                  placeholder="Search complaints or tracking ID..."
+                  aria-label="Search complaints"
                   className="w-56 rounded-lg border border-bordergray bg-canvas py-1.5 pl-9 pr-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:border-navy focus:bg-white focus:outline-none"
                 />
               </form>

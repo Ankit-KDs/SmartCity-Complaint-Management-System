@@ -1,36 +1,40 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { AlertCircle, ArrowUpDown, RefreshCw } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { dashboardApi } from '../api/dashboardApi';
 import { lookupApi } from '../api/lookupApi';
+import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { DataTable } from '../components/DataTable';
 import { PageHeader } from '../components/PageHeader';
 import { Select } from '../components/Select';
+import { useLive } from '../context/LiveContext';
 import { useAuth } from '../hooks/useAuth';
+import { extractApiErrorMessage } from '../utils/validators';
+
+const POLL_INTERVAL_MS = 15000;
 
 export function AdminOfficersPage() {
   const { isSuperAdmin } = useAuth();
-  const [departmentId, setDepartmentId] = useState('');
-  const [stateId, setStateId] = useState('');
+  const { setLiveStatus } = useLive();
 
-  const departmentsQuery = useQuery({
-    queryKey: ['departments'],
-    queryFn: lookupApi.getDepartments,
-  });
+  const [stateId, setStateId] = useState('');
+  const [sortField, setSortField] = useState('resolvedCount');
+  const [sortDir, setSortDir] = useState('desc');
 
   const statesQuery = useQuery({
     queryKey: ['states'],
     queryFn: lookupApi.getStates,
     enabled: isSuperAdmin,
-  });
-
-  const officersQuery = useQuery({
-    queryKey: ['admin-officers', departmentId, stateId],
-    queryFn: () =>
-      lookupApi.getOfficers({
-        departmentId: departmentId ? Number(departmentId) : undefined,
-        stateId: isSuperAdmin && stateId ? Number(stateId) : undefined,
-      }),
   });
 
   const performanceQuery = useQuery({
@@ -39,61 +43,136 @@ export function AdminOfficersPage() {
       dashboardApi.getOfficerPerformance(
         isSuperAdmin && stateId ? { stateId: Number(stateId) } : undefined
       ),
+    refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
   });
 
-  const perfMap = useMemo(() => {
-    const map = new Map();
-    for (const row of performanceQuery.data || []) {
-      map.set(row.officerId, row);
-    }
-    return map;
-  }, [performanceQuery.data]);
+  const handleRefresh = useCallback(() => {
+    performanceQuery.refetch();
+  }, [performanceQuery]);
 
-  const mergedRows = useMemo(
-    () =>
-      (officersQuery.data || []).map((officer) => {
-        const perf = perfMap.get(officer.id);
-        return {
-          ...officer,
-          assignedCount: perf?.assignedCount ?? 0,
-          resolvedCount: perf?.resolvedCount ?? 0,
-          overdueCount: perf?.overdueCount ?? 0,
-          avgResolutionHours: perf?.avgResolutionHours ?? 0,
-        };
-      }),
-    [officersQuery.data, perfMap]
-  );
+  useEffect(() => {
+    setLiveStatus({
+      active: true,
+      updatedAt: performanceQuery.dataUpdatedAt || null,
+      isFetching: performanceQuery.isFetching,
+      onRefresh: handleRefresh,
+    });
+  }, [performanceQuery.dataUpdatedAt, performanceQuery.isFetching, handleRefresh, setLiveStatus]);
+
+  useEffect(() => {
+    return () => {
+      setLiveStatus({
+        active: false,
+        updatedAt: null,
+        isFetching: false,
+        onRefresh: null,
+      });
+    };
+  }, [setLiveStatus]);
+
+  function handleSort(field) {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir(field === 'name' || field === 'department' ? 'asc' : 'desc');
+    }
+  }
+
+  const rows = useMemo(() => {
+    const raw = (performanceQuery.data || []).map((row) => ({
+      ...row,
+      resolutionRate:
+        row.assignedCount > 0
+          ? Math.round((row.resolvedCount / row.assignedCount) * 100)
+          : 0,
+    }));
+
+    return [...raw].sort((a, b) => {
+      const valA = a[sortField];
+      const valB = b[sortField];
+      if (typeof valA === 'string' || typeof valB === 'string') {
+        const cmp = String(valA || '').localeCompare(String(valB || ''));
+        return sortDir === 'asc' ? cmp : -cmp;
+      }
+      const cmp = (Number(valA) || 0) - (Number(valB) || 0);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [performanceQuery.data, sortField, sortDir]);
+
+  function SortHeader({ label, field }) {
+    const active = sortField === field;
+    return (
+      <button
+        type="button"
+        onClick={() => handleSort(field)}
+        className={`inline-flex items-center gap-1 text-left font-semibold transition-colors duration-150 ${
+          active ? 'text-navy' : 'text-slate-700 hover:text-navy'
+        }`}
+      >
+        <span>{label}</span>
+        <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={1.75} />
+      </button>
+    );
+  }
 
   const columns = [
     {
       key: 'name',
-      header: 'Officer',
+      renderHeader: () => <SortHeader label="Name" field="name" />,
       render: (row) => <span className="font-medium text-slate-900">{row.name}</span>,
     },
-    { key: 'departmentName', header: 'Department' },
-    { key: 'stateName', header: 'State' },
-    { key: 'openComplaintCount', header: 'Open' },
-    { key: 'resolvedCount', header: 'Resolved' },
+    {
+      key: 'department',
+      renderHeader: () => <SortHeader label="Department" field="department" />,
+      render: (row) => <span>{row.department || '-'}</span>,
+    },
+    {
+      key: 'assignedCount',
+      renderHeader: () => <SortHeader label="Assigned" field="assignedCount" />,
+    },
+    {
+      key: 'resolvedCount',
+      renderHeader: () => <SortHeader label="Resolved" field="resolvedCount" />,
+    },
+    {
+      key: 'resolutionRate',
+      renderHeader: () => <SortHeader label="Resolution rate" field="resolutionRate" />,
+      render: (row) => (
+        <div className="flex w-32 items-center gap-2">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-emerald-600"
+              style={{ width: `${row.resolutionRate}%` }}
+            />
+          </div>
+          <span className="w-9 text-right text-xs font-medium text-slate-700">
+            {row.resolutionRate}%
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'avgResolutionHours',
+      renderHeader: () => <SortHeader label="Avg hours" field="avgResolutionHours" />,
+      render: (row) => <span>{row.avgResolutionHours}h</span>,
+    },
+    {
+      key: 'currentlyOpenCount',
+      renderHeader: () => <SortHeader label="Open" field="currentlyOpenCount" />,
+    },
     {
       key: 'overdueCount',
-      header: 'Overdue',
+      renderHeader: () => <SortHeader label="Overdue" field="overdueCount" />,
       render: (row) => (
         <span className={row.overdueCount > 0 ? 'font-medium text-red-600' : 'text-slate-600'}>
           {row.overdueCount}
         </span>
       ),
     },
-    {
-      key: 'avgResolutionHours',
-      header: 'Avg resolution',
-      render: (row) => <span>{row.avgResolutionHours}h</span>,
-    },
   ];
-
-  const departmentOptions = (departmentsQuery.data || []).map((d) => ({
-    value: String(d.id),
-    label: d.name,
-  }));
 
   const stateOptions = (statesQuery.data || []).map((s) => ({
     value: String(s.id),
@@ -103,45 +182,76 @@ export function AdminOfficersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Department officers"
-        subtitle="Active field officers and current workload metrics."
+        title="Officer Performance"
+        subtitle="Workload, resolution rates, and SLA compliance across active officers."
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            {isSuperAdmin && (
-              <div className="w-44">
-                <Select
-                  aria-label="Filter officers by state"
-                  placeholder="All states"
-                  options={stateOptions}
-                  value={stateId}
-                  onChange={(e) => setStateId(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="w-44">
+          isSuperAdmin && (
+            <div className="w-48">
               <Select
-                aria-label="Filter officers by department"
-                placeholder="All departments"
-                options={departmentOptions}
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
+                aria-label="Filter officers by state"
+                placeholder="All states"
+                options={stateOptions}
+                value={stateId}
+                onChange={(e) => setStateId(e.target.value)}
               />
             </div>
-          </div>
+          )
         }
       />
 
-      <Card bodyClassName="p-0">
-        <div className="p-4 sm:p-0">
-          <DataTable
-            columns={columns}
-            data={mergedRows}
-            loading={officersQuery.isLoading}
-            emptyTitle="No officers found"
-            emptyText="No active officers match the selected filters."
-          />
-        </div>
-      </Card>
+      {performanceQuery.isError ? (
+        <Card>
+          <div className="py-8 text-center">
+            <AlertCircle className="mx-auto h-7 w-7 text-red-600" strokeWidth={1.75} />
+            <p className="mt-2 text-sm text-slate-700">
+              {extractApiErrorMessage(performanceQuery.error, 'Unable to load officer performance')}
+            </p>
+            <div className="mt-4">
+              <Button type="button" variant="secondary" onClick={handleRefresh}>
+                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                <span>Retry</span>
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {rows.length > 0 && (
+            <Card title="Resolved complaints per officer">
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={rows} margin={{ top: 8, right: 16, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748B' }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748B' }} />
+                    <Tooltip />
+                    <Bar
+                      dataKey="resolvedCount"
+                      name="Resolved"
+                      fill="#0F2A4A"
+                      radius={[4, 4, 0, 0]}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
+
+          <Card bodyClassName="p-0">
+            <div className="p-4 sm:p-0">
+              <DataTable
+                columns={columns}
+                data={rows}
+                loading={performanceQuery.isLoading}
+                keyField="officerId"
+                emptyTitle="No active officers"
+                emptyText="No active officers found in this scope."
+              />
+            </div>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

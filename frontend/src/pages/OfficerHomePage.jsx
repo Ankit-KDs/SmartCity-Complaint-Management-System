@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ClipboardList,
   Clock,
-  Play,
+  RefreshCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { complaintApi } from '../api/complaintApi';
@@ -49,9 +50,9 @@ export function OfficerHomePage() {
     placeholderData: keepPreviousData,
   });
 
-  const queueQuery = useQuery({
-    queryKey: ['officer-complaints', 'overview'],
-    queryFn: () => complaintApi.getOfficerComplaints({ page: 0, size: 20 }),
+  const urgentQuery = useQuery({
+    queryKey: ['officer-complaints', 'urgent'],
+    queryFn: () => complaintApi.getOfficerComplaints({ page: 0, size: 10 }),
     refetchInterval: POLL_INTERVAL_MS,
     refetchIntervalInBackground: false,
     placeholderData: keepPreviousData,
@@ -59,22 +60,22 @@ export function OfficerHomePage() {
 
   const handleRefresh = useCallback(() => {
     summaryQuery.refetch();
-    queueQuery.refetch();
-  }, [summaryQuery, queueQuery]);
+    urgentQuery.refetch();
+  }, [summaryQuery, urgentQuery]);
 
   const latestUpdatedAt = Math.max(
     summaryQuery.dataUpdatedAt || 0,
-    queueQuery.dataUpdatedAt || 0
+    urgentQuery.dataUpdatedAt || 0
   );
 
   useEffect(() => {
     setLiveStatus({
       active: true,
       updatedAt: latestUpdatedAt || null,
-      isFetching: summaryQuery.isFetching || queueQuery.isFetching,
+      isFetching: summaryQuery.isFetching || urgentQuery.isFetching,
       onRefresh: handleRefresh,
     });
-  }, [latestUpdatedAt, summaryQuery.isFetching, queueQuery.isFetching, handleRefresh, setLiveStatus]);
+  }, [latestUpdatedAt, summaryQuery.isFetching, urgentQuery.isFetching, handleRefresh, setLiveStatus]);
 
   useEffect(() => {
     return () => {
@@ -105,7 +106,9 @@ export function OfficerHomePage() {
   }
 
   const byStatus = summaryQuery.data?.byStatus || {};
-  const activeQueue = (queueQuery.data?.content || []).filter((c) => c.status !== 'RESOLVED');
+  const urgentTasks = (urgentQuery.data?.content || [])
+    .filter((c) => c.status !== 'RESOLVED')
+    .slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -113,9 +116,9 @@ export function OfficerHomePage() {
         title={`Hello, ${firstName}`}
         subtitle={`${formatTodayDate()}${user?.departmentName ? ` · ${user.departmentName} Department` : ''}`}
         actions={
-          <Button variant="accent" onClick={() => navigate('/officer/complaints')}>
+          <Button variant="accent" onClick={() => navigate('/officer/tasks')}>
             <ClipboardList className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            <span>Open assigned queue</span>
+            <span>My tasks</span>
           </Button>
         }
       />
@@ -131,111 +134,117 @@ export function OfficerHomePage() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard
             icon={ClipboardList}
-            label="Total assigned"
-            value={summaryQuery.data?.totalComplaints ?? 0}
-            helper="All assigned complaints"
+            label="Assigned"
+            value={byStatus.ASSIGNED || 0}
+            helper="Awaiting start"
             tone="navy"
           />
           <StatCard
             icon={Clock}
-            label="Pending start"
-            value={byStatus.ASSIGNED || 0}
-            helper="Awaiting field inspection"
-            tone="navy"
-          />
-          <StatCard
-            icon={Play}
             label="In progress"
             value={byStatus.IN_PROGRESS || 0}
-            helper="Active work underway"
+            helper="Active fieldwork"
             tone="amber"
           />
           <StatCard
+            icon={CheckCircle2}
+            label="Resolved"
+            value={byStatus.RESOLVED || 0}
+            helper="Completed complaints"
+            tone="emerald"
+          />
+          <StatCard
             icon={AlertTriangle}
-            label="Overdue SLA"
+            label="Overdue"
             value={summaryQuery.data?.overdueCount ?? 0}
-            helper="Require immediate action"
+            helper="Past SLA deadline"
             tone={(summaryQuery.data?.overdueCount ?? 0) > 0 ? 'red' : 'emerald'}
           />
         </div>
       )}
 
       <Card
-        title={`Priority queue (${activeQueue.length})`}
-        subtitle="Ordered by nearest SLA deadline"
+        title="Urgent tasks"
+        subtitle="Top 5 open tasks ordered by nearest SLA deadline"
         action={
-          <Link to="/officer/complaints" className="text-[13px] font-medium text-navy hover:underline">
-            View all
+          <Link to="/officer/tasks" className="text-[13px] font-medium text-navy hover:underline">
+            View all tasks
           </Link>
         }
       >
-        {queueQuery.isLoading ? (
-          <div className="grid gap-4 md:grid-cols-2">
+        {urgentQuery.isError ? (
+          <div className="py-6 text-center">
+            <AlertCircle className="mx-auto h-6 w-6 text-red-600" strokeWidth={1.75} />
+            <p className="mt-2 text-sm text-slate-700">
+              {extractApiErrorMessage(urgentQuery.error, 'Unable to load urgent tasks')}
+            </p>
+            <div className="mt-3">
+              <Button type="button" variant="secondary" size="sm" onClick={() => urgentQuery.refetch()}>
+                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                <span>Retry</span>
+              </Button>
+            </div>
+          </div>
+        ) : urgentQuery.isLoading ? (
+          <div className="space-y-3">
             <SkeletonCard />
             <SkeletonCard />
           </div>
-        ) : activeQueue.length === 0 ? (
+        ) : urgentTasks.length === 0 ? (
           <EmptyState
             icon={CheckCircle2}
-            title="Queue is clear"
-            text="No open complaints are currently assigned to you."
+            title="No urgent tasks"
+            text="All assigned tasks are currently resolved."
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {activeQueue.slice(0, 6).map((complaint) => (
+          <div className="space-y-3">
+            {urgentTasks.map((task) => (
               <div
-                key={complaint.id}
-                className="flex flex-col justify-between rounded-lg border border-bordergray bg-canvas/40 p-5"
+                key={task.id}
+                className={`flex flex-col justify-between gap-4 rounded-lg border border-bordergray bg-white p-4 sm:flex-row sm:items-center ${
+                  task.escalated ? 'border-l-4 border-l-accent bg-amber-50/30' : ''
+                }`}
               >
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-navy">
-                      {complaint.trackingId}
+                      {task.trackingId}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <PriorityBadge priority={complaint.priority} />
-                      <StatusBadge status={complaint.status} />
-                    </div>
+                    <StatusBadge status={task.status} />
+                    <PriorityBadge priority={task.priority} />
+                    <SlaChip slaDeadline={task.slaDeadline} status={task.status} />
                   </div>
-
-                  <h3 className="text-sm font-semibold text-slate-900">{complaint.title}</h3>
-                  <p className="text-[13px] text-slate-600">{complaint.address}</p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
-                    <SlaChip slaDeadline={complaint.slaDeadline} status={complaint.status} />
-                    <span>
-                      Submitted <RelativeTime date={complaint.createdAt} />
-                    </span>
-                  </div>
+                  <p className="truncate text-sm font-semibold text-slate-900">{task.title}</p>
+                  <p className="truncate text-[13px] text-slate-500">
+                    {task.category} · {task.address} · Submitted <RelativeTime date={task.createdAt} />
+                  </p>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-bordergray pt-3">
-                  <div className="flex items-center gap-2">
-                    {complaint.status === 'ASSIGNED' && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        loading={startingId === complaint.id}
-                        onClick={() => handleStartWork(complaint)}
-                      >
-                        Start work
-                      </Button>
-                    )}
-                    {(complaint.status === 'IN_PROGRESS' || complaint.status === 'ESCALATED') && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="accent"
-                        onClick={() => setResolveTarget(complaint)}
-                      >
-                        Mark resolved
-                      </Button>
-                    )}
-                  </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {task.status === 'ASSIGNED' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      loading={startingId === task.id}
+                      onClick={() => handleStartWork(task)}
+                    >
+                      Start work
+                    </Button>
+                  )}
+                  {(task.status === 'IN_PROGRESS' || task.status === 'ESCALATED') && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      onClick={() => setResolveTarget(task)}
+                    >
+                      Mark as resolved
+                    </Button>
+                  )}
                   <Link
-                    to={`/officer/complaints/${complaint.id}`}
-                    className="inline-flex items-center gap-1 text-[13px] font-medium text-navy hover:underline"
+                    to={`/officer/tasks/${task.id}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-bordergray bg-white px-3 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <span>Details</span>
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />

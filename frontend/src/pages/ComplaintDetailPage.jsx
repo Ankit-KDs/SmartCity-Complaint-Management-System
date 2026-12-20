@@ -64,7 +64,7 @@ export function ComplaintDetailPage() {
   const { setLiveStatus } = useLive();
 
   const backPath = isOfficer
-    ? '/officer/complaints'
+    ? '/officer/tasks'
     : isAdmin
     ? '/admin/complaints'
     : '/citizen/complaints';
@@ -199,6 +199,8 @@ export function ComplaintDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['complaint-detail', id] });
       queryClient.invalidateQueries({ queryKey: ['officer-summary'] });
       queryClient.invalidateQueries({ queryKey: ['officer-complaints'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-complaints'] });
     } catch (error) {
       toast.error(extractApiErrorMessage(error, 'Unable to update status'));
     } finally {
@@ -383,7 +385,7 @@ export function ComplaintDetailPage() {
           </Card>
 
           {isOfficer && (c.status === 'ASSIGNED' || c.status === 'IN_PROGRESS' || c.status === 'ESCALATED') && (
-            <Card title="Officer actions" subtitle="Update work status for this assigned complaint">
+            <Card title="Update status" subtitle="Advance the complaint to the next valid status">
               <div className="flex flex-wrap items-center gap-3">
                 {c.status === 'ASSIGNED' && (
                   <Button
@@ -397,17 +399,17 @@ export function ComplaintDetailPage() {
                 )}
                 {(c.status === 'IN_PROGRESS' || c.status === 'ESCALATED') && (
                   <Button type="button" variant="accent" onClick={() => setResolveOpen(true)}>
-                    Mark resolved
+                    Mark as resolved
                   </Button>
                 )}
               </div>
             </Card>
           )}
 
-          {isAdmin && c.status !== 'RESOLVED' && (
+          {isAdmin && (c.status === 'SUBMITTED' || c.status === 'REOPENED' || c.status === 'ASSIGNED') && (
             <Card
-              title="Assignment"
-              subtitle="Assign or reassign this complaint to an active officer in the same state and department."
+              title="Assign officer"
+              subtitle="Assign or reassign this complaint to an active officer in the same department and state."
               action={
                 <Button type="button" variant="accent" onClick={() => setAssignOpen(true)}>
                   {c.assignedOfficerName ? 'Reassign officer' : 'Assign officer'}
@@ -417,7 +419,7 @@ export function ComplaintDetailPage() {
               <p className="text-sm text-slate-600">
                 Current officer:{' '}
                 <strong className="font-medium text-slate-900">
-                  {c.assignedOfficerName || 'Unassigned'}
+                  {c.assignedOfficerName || 'Not assigned yet'}
                 </strong>
               </p>
             </Card>

@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import { ensureLeafletDefaultIcon } from '../utils/leafletIcon';
 
@@ -8,6 +9,8 @@ export function LocationPreviewMap({ latitude, longitude }) {
     return null;
   }
 
+  const googleMapsUrl = `https://www.google.com/maps?q=${latitude},${longitude}`;
+
   return (
     <div className="space-y-1.5">
       <div className="overflow-hidden rounded-lg border border-bordergray">
@@ -15,7 +18,7 @@ export function LocationPreviewMap({ latitude, longitude }) {
           center={[latitude, longitude]}
           zoom={15}
           scrollWheelZoom={false}
-          className="h-52 w-full z-0"
+          className="z-0 h-52 w-full"
         >
           <TileLayer
             attribution="&copy; OpenStreetMap contributors"
@@ -24,9 +27,20 @@ export function LocationPreviewMap({ latitude, longitude }) {
           <Marker position={[latitude, longitude]} />
         </MapContainer>
       </div>
-      <p className="font-mono text-xs text-slate-500">
-        {Number(latitude).toFixed(6)}, {Number(longitude).toFixed(6)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-mono text-slate-500">
+          {Number(latitude).toFixed(6)}, {Number(longitude).toFixed(6)}
+        </span>
+        <a
+          href={googleMapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-medium text-navy hover:underline"
+        >
+          <span>Open in Google Maps</span>
+          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </a>
+      </div>
     </div>
   );
 }
