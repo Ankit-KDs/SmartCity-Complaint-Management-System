@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../api/authApi';
 import { ROLES } from '../utils/roles';
 
@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
+  const skipMeFetchRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -16,6 +17,14 @@ export function AuthProvider({ children }) {
       if (!token) {
         if (active) {
           setUser(null);
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (skipMeFetchRef.current) {
+        skipMeFetchRef.current = false;
+        if (active) {
           setLoading(false);
         }
         return;
@@ -47,6 +56,7 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials) => {
     const response = await authApi.login(credentials);
+    skipMeFetchRef.current = true;
     localStorage.setItem('token', response.token);
     setToken(response.token);
     setUser(response.user);

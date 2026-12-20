@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail, MapPin, Phone, User } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/authApi';
 import { lookupApi } from '../api/lookupApi';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { Button } from '../components/Button';
-import { Card } from '../components/Card';
 import { Input } from '../components/Input';
 import { Select } from '../components/Select';
 import { useAuth } from '../hooks/useAuth';
@@ -29,6 +30,8 @@ export function RegisterPage() {
     password: '',
     confirmPassword: '',
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [states, setStates] = useState([]);
   const [statesLoading, setStatesLoading] = useState(true);
   const [statesError, setStatesError] = useState('');
@@ -101,7 +104,7 @@ export function RegisterPage() {
     }
 
     if (!isValidPassword(form.password)) {
-      nextErrors.password = 'Password must be at least 8 characters and contain a letter and a number';
+      nextErrors.password = 'Password must be at least 8 characters with a letter and a number';
     }
 
     if (form.confirmPassword !== form.password) {
@@ -145,74 +148,110 @@ export function RegisterPage() {
   const stateOptions = states.map((s) => ({ value: s.id, label: s.name }));
 
   return (
-    <div className="mx-auto max-w-lg">
-      <Card title="Register as a citizen">
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <Input
-            label="Full name"
-            type="text"
-            autoComplete="name"
-            value={form.name}
-            onChange={handleChange('name')}
-            error={errors.name}
-          />
-          <Input
-            label="Email address"
-            type="email"
-            autoComplete="email"
-            value={form.email}
-            onChange={handleChange('email')}
-            error={errors.email}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Phone number (10 digits)"
-              type="tel"
-              autoComplete="tel"
-              value={form.phone}
-              onChange={handleChange('phone')}
-              error={errors.phone}
-            />
-            <Select
-              label="State"
-              value={form.stateId}
-              onChange={handleChange('stateId')}
-              options={stateOptions}
-              placeholder={statesLoading ? 'Loading states...' : 'Select state'}
-              disabled={statesLoading || Boolean(statesError)}
-              error={errors.stateId || statesError}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              value={form.password}
-              onChange={handleChange('password')}
-              error={errors.password}
-            />
-            <Input
-              label="Confirm password"
-              type="password"
-              autoComplete="new-password"
-              value={form.confirmPassword}
-              onChange={handleChange('confirmPassword')}
-              error={errors.confirmPassword}
-            />
-          </div>
-          <Button type="submit" loading={submitting} className="w-full">
-            Register
-          </Button>
-        </form>
-
-        <p className="mt-4 border-t border-bordergray pt-3 text-sm text-slate-600">
+    <AuthSplitLayout
+      title="Register as a citizen"
+      subtitle="Create your account to file and monitor municipal complaints."
+      footer={
+        <p className="text-sm text-slate-600">
           Already registered?{' '}
           <Link to="/login" className="font-medium text-navy underline underline-offset-2">
             Login
           </Link>
         </p>
-      </Card>
-    </div>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <Input
+          label="Full name"
+          type="text"
+          icon={User}
+          autoComplete="name"
+          value={form.name}
+          onChange={handleChange('name')}
+          error={errors.name}
+        />
+        <Input
+          label="Email address"
+          type="email"
+          icon={Mail}
+          autoComplete="email"
+          value={form.email}
+          onChange={handleChange('email')}
+          error={errors.email}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Phone number (10 digits)"
+            type="tel"
+            icon={Phone}
+            autoComplete="tel"
+            value={form.phone}
+            onChange={handleChange('phone')}
+            error={errors.phone}
+          />
+          <Select
+            label="State"
+            icon={MapPin}
+            value={form.stateId}
+            onChange={handleChange('stateId')}
+            options={stateOptions}
+            placeholder={statesLoading ? 'Loading states...' : 'Select state'}
+            disabled={statesLoading || Boolean(statesError)}
+            error={errors.stateId || statesError}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            icon={Lock}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={handleChange('password')}
+            error={errors.password}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="rounded p-1 text-slate-400 transition-colors duration-150 hover:text-slate-700"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                )}
+              </button>
+            }
+          />
+          <Input
+            label="Confirm password"
+            type={showConfirmPassword ? 'text' : 'password'}
+            icon={Lock}
+            autoComplete="new-password"
+            value={form.confirmPassword}
+            onChange={handleChange('confirmPassword')}
+            error={errors.confirmPassword}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                className="rounded p-1 text-slate-400 transition-colors duration-150 hover:text-slate-700"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                )}
+              </button>
+            }
+          />
+        </div>
+        <Button type="submit" variant="accent" loading={submitting} className="w-full">
+          Register
+        </Button>
+      </form>
+    </AuthSplitLayout>
   );
 }

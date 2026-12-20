@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { Spinner } from './Spinner';
+import { SkeletonCard } from './Skeleton';
 
 export function ProtectedRoute({ allowedRoles }) {
   const { isAuthenticated, loading, hasRole } = useAuth();
@@ -8,8 +8,12 @@ export function ProtectedRoute({ allowedRoles }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-navy">
-        <Spinner size="lg" />
+      <div className="mx-auto max-w-[1280px] space-y-6 p-6">
+        <div className="grid gap-6 md:grid-cols-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       </div>
     );
   }

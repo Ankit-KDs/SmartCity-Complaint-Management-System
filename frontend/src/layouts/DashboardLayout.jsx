@@ -1,150 +1,380 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Bell,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  FilePlus2,
+  FolderKanban,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Shield,
+  User as UserIcon,
+  Users,
+  X,
+} from 'lucide-react';
+import { LogoMark } from '../components/LogoMark';
+import { Modal } from '../components/Modal';
 import { useAuth } from '../hooks/useAuth';
 import { ROLE_LABELS, ROLES, getRoleHomePath } from '../utils/roles';
 
-function getNavItems(role) {
+function getNavGroups(role) {
   switch (role) {
     case ROLES.CITIZEN:
       return [
-        { label: 'Overview', to: '/citizen' },
-        { label: 'Register a complaint', to: '/citizen/new' },
-        { label: 'My complaints', to: '/citizen/complaints' },
+        {
+          heading: 'Citizen Desk',
+          items: [
+            { label: 'Overview', to: '/citizen', icon: LayoutDashboard },
+            { label: 'Register a complaint', to: '/citizen/new', icon: FilePlus2 },
+            { label: 'My complaints', to: '/citizen/complaints', icon: ClipboardList },
+          ],
+        },
       ];
     case ROLES.OFFICER:
       return [
-        { label: 'Overview', to: '/officer' },
-        { label: 'Assigned queue', to: '/officer/complaints' },
+        {
+          heading: 'Officer Desk',
+          items: [
+            { label: 'Overview', to: '/officer', icon: LayoutDashboard },
+            { label: 'Assigned queue', to: '/officer/complaints', icon: ClipboardList },
+          ],
+        },
       ];
     case ROLES.STATE_ADMIN:
       return [
-        { label: 'Dashboard', to: '/admin' },
-        { label: 'All complaints', to: '/admin/complaints' },
-        { label: 'Escalated queue', to: '/admin/escalated' },
-        { label: 'Officers', to: '/admin/officers' },
+        {
+          heading: 'Operations',
+          items: [
+            { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
+            { label: 'All complaints', to: '/admin/complaints', icon: ClipboardList },
+            { label: 'Escalated queue', to: '/admin/escalated', icon: AlertTriangle },
+            { label: 'Officers', to: '/admin/officers', icon: Users },
+          ],
+        },
       ];
     case ROLES.SUPER_ADMIN:
       return [
-        { label: 'Dashboard', to: '/admin' },
-        { label: 'All complaints', to: '/admin/complaints' },
-        { label: 'Escalated queue', to: '/admin/escalated' },
-        { label: 'Officers', to: '/admin/officers' },
-        { label: 'Departments', to: '/admin/departments' },
-        { label: 'Categories', to: '/admin/categories' },
-        { label: 'Users', to: '/admin/users' },
+        {
+          heading: 'Operations',
+          items: [
+            { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
+            { label: 'All complaints', to: '/admin/complaints', icon: ClipboardList },
+            { label: 'Escalated queue', to: '/admin/escalated', icon: AlertTriangle },
+            { label: 'Officers', to: '/admin/officers', icon: Users },
+          ],
+        },
+        {
+          heading: 'Administration',
+          items: [
+            { label: 'Departments', to: '/admin/departments', icon: Building2 },
+            { label: 'Categories', to: '/admin/categories', icon: FolderKanban },
+            { label: 'Users', to: '/admin/users', icon: Shield },
+          ],
+        },
       ];
     default:
       return [];
   }
 }
 
+function getInitials(name) {
+  if (!name) return 'U';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getPageTitle(pathname, navGroups) {
+  for (const group of navGroups) {
+    for (const item of group.items) {
+      if (item.to === pathname) {
+        return item.label;
+      }
+    }
+  }
+  return 'Dashboard';
+}
+
 export function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
 
-  const navItems = getNavItems(user?.role);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+
+  const navGroups = getNavGroups(user?.role);
   const homePath = getRoleHomePath(user?.role);
+  const pageTitle = getPageTitle(location.pathname, navGroups);
+  const initials = getInitials(user?.name);
+  const roleLabel = ROLE_LABELS[user?.role] || user?.role;
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   function handleLogout() {
+    setProfileOpen(false);
     logout();
     navigate('/login', { replace: true });
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-canvas text-slate-900">
-      <header className="border-b border-navy-dark bg-navy text-white">
-        <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
-              className="rounded border border-navy-light p-1.5 text-white hover:bg-navy-light md:hidden"
-            >
-              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-            <Link to={homePath} className="flex items-center gap-2 font-semibold tracking-tight">
-              <span className="inline-block h-5 w-1.5 rounded-sm bg-accent" aria-hidden="true" />
-              <span>Smart City Complaint Portal</span>
-            </Link>
-          </div>
+  function handleSearchSubmit(e) {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    navigate(`/track/${encodeURIComponent(trimmed)}`);
+    setSearchQuery('');
+  }
 
-          <div className="flex items-center gap-3 text-sm">
-            <div className="hidden text-right sm:block">
-              <div className="font-medium leading-tight">{user?.name}</div>
-              <div className="text-xs text-slate-300">
-                {ROLE_LABELS[user?.role] || user?.role}
-                {user?.stateName ? ` · ${user.stateName}` : ''}
-              </div>
+  function renderSidebarContent(onNavigate) {
+    return (
+      <div className="flex h-full flex-col bg-navy text-white">
+        <div className="flex items-center justify-between border-b border-navy-light px-5 py-4">
+          <Link to={homePath} onClick={onNavigate} className="flex items-center gap-3">
+            <LogoMark className="h-8 w-8 shrink-0" />
+            <div>
+              <div className="text-sm font-semibold leading-tight text-white">Smart City</div>
+              <div className="text-xs text-slate-300">Complaint Portal</div>
             </div>
+          </Link>
+          {onNavigate && (
             <button
               type="button"
-              onClick={handleLogout}
-              className="rounded border border-navy-light bg-navy-dark px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-navy-light"
+              onClick={onNavigate}
+              aria-label="Close navigation menu"
+              className="rounded-md p-1 text-slate-300 hover:bg-navy-light hover:text-white md:hidden"
             >
-              Logout
+              <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
-          </div>
+          )}
         </div>
 
-        {menuOpen && (
-          <nav className="border-t border-navy-light bg-navy-dark px-4 py-2 md:hidden">
-            <div className="mb-2 border-b border-navy-light pb-2 text-xs text-slate-300 sm:hidden">
-              {user?.name} ({ROLE_LABELS[user?.role] || user?.role})
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+          {navGroups.map((group) => (
+            <div key={group.heading}>
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {group.heading}
+              </p>
+              <ul className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.to === homePath}
+                        onClick={onNavigate}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 rounded-md border-l-[3px] px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                            isActive
+                              ? 'border-accent bg-navy-light text-white'
+                              : 'border-transparent text-slate-300 hover:bg-navy-light/60 hover:text-white'
+                          }`
+                        }
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="space-y-1">
-              {navItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.to === homePath}
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `block rounded px-3 py-2 text-sm font-medium ${
-                        isActive ? 'bg-navy text-white' : 'text-slate-200 hover:bg-navy'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </header>
+          ))}
+        </nav>
 
-      <div className="flex flex-1">
-        <aside className="hidden w-56 shrink-0 border-r border-bordergray bg-white md:block">
-          <nav className="p-3">
-            <ul className="space-y-1">
-              {navItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.to === homePath}
-                    className={({ isActive }) =>
-                      `block rounded px-3 py-2 text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'border-l-4 border-accent bg-canvas text-navy'
-                          : 'text-slate-700 hover:bg-canvas hover:text-navy'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </aside>
+        <div className="border-t border-navy-light p-4">
+          <div className="flex items-center gap-3 rounded-lg bg-navy-dark/70 px-3 py-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-white">{user?.name}</p>
+              <p className="truncate text-xs text-slate-300">
+                {roleLabel}
+                {user?.stateName ? ` · ${user.stateName}` : ''}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-        <main className="flex-1 p-4 sm:p-6">
+  return (
+    <div className="flex min-h-screen bg-canvas text-slate-900">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 md:block">
+        {renderSidebarContent(undefined)}
+      </aside>
+
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/50 transition-opacity duration-150"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-50 h-full w-64 shrink-0 shadow-sm">
+            {renderSidebarContent(() => setDrawerOpen(false))}
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-bordergray bg-white">
+          <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                className="rounded-md border border-bordergray p-2 text-slate-700 transition-colors duration-150 hover:bg-slate-50 md:hidden"
+              >
+                <Menu className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              </button>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="hidden text-slate-400 sm:inline">{roleLabel}</span>
+                <span className="hidden text-slate-300 sm:inline">/</span>
+                <span className="font-semibold text-slate-900">{pageTitle}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Track ID (e.g. SC-2026-000001)"
+                  aria-label="Track complaint by ID"
+                  className="w-60 rounded-lg border border-bordergray bg-canvas py-1.5 pl-9 pr-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:border-navy focus:bg-white focus:outline-none"
+                />
+              </form>
+
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifications"
+                  className="relative rounded-md border border-bordergray bg-white p-2 text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  <span
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent"
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-72 rounded-lg border border-bordergray bg-white p-4 shadow-sm">
+                    <p className="text-sm font-semibold text-slate-900">Notifications</p>
+                    <p className="mt-1 text-[13px] text-slate-500">
+                      SLA alerts and status updates appear here once complaint feeds are connected.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative" ref={profileRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((prev) => !prev)}
+                  className="flex items-center gap-2 rounded-md border border-bordergray bg-white px-2.5 py-1.5 text-sm transition-colors duration-150 hover:bg-slate-50"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
+                    {initials}
+                  </span>
+                  <span className="hidden max-w-[120px] truncate font-medium text-slate-800 sm:inline">
+                    {user?.name}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-slate-400" strokeWidth={1.75} />
+                </button>
+
+                {profileOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-lg border border-bordergray bg-white py-1 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setProfileModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-slate-700 transition-colors duration-150 hover:bg-slate-50"
+                    >
+                      <UserIcon className="h-[18px] w-[18px] text-slate-500" strokeWidth={1.75} />
+                      <span>My profile</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-red-700 transition-colors duration-150 hover:bg-red-50"
+                    >
+                      <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 sm:p-6 animate-fadeIn">
           <Outlet />
         </main>
       </div>
+
+      <Modal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} title="My profile">
+        <dl className="space-y-3 text-sm">
+          <div className="flex justify-between gap-4 border-b border-bordergray pb-2">
+            <dt className="text-slate-500">Name</dt>
+            <dd className="font-medium text-slate-900">{user?.name}</dd>
+          </div>
+          <div className="flex justify-between gap-4 border-b border-bordergray pb-2">
+            <dt className="text-slate-500">Email</dt>
+            <dd className="font-medium text-slate-900">{user?.email}</dd>
+          </div>
+          <div className="flex justify-between gap-4 border-b border-bordergray pb-2">
+            <dt className="text-slate-500">Role</dt>
+            <dd className="font-medium text-slate-900">{roleLabel}</dd>
+          </div>
+          {user?.stateName && (
+            <div className="flex justify-between gap-4 border-b border-bordergray pb-2">
+              <dt className="text-slate-500">State</dt>
+              <dd className="font-medium text-slate-900">{user.stateName}</dd>
+            </div>
+          )}
+          {user?.departmentName && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500">Department</dt>
+              <dd className="font-medium text-slate-900">{user.departmentName}</dd>
+            </div>
+          )}
+        </dl>
+      </Modal>
     </div>
   );
 }

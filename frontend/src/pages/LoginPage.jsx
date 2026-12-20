@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { Button } from '../components/Button';
-import { Card } from '../components/Card';
 import { Input } from '../components/Input';
 import { useAuth } from '../hooks/useAuth';
 import { getRoleHomePath } from '../utils/roles';
@@ -21,10 +22,11 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
-  if (isAuthenticated && user) {
+  if (!submitting && isAuthenticated && user) {
     return <Navigate to={getRoleHomePath(user.role)} replace />;
   }
 
@@ -56,50 +58,81 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <Card title="Login">
+    <div className="space-y-6">
+      <AuthSplitLayout
+        title="Login"
+        subtitle="Sign in with your registered email and password."
+        footer={
+          <p className="text-sm text-slate-600">
+            New citizen?{' '}
+            <Link to="/register" className="font-medium text-navy underline underline-offset-2">
+              Register an account
+            </Link>
+          </p>
+        }
+      >
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Input
             label="Email address"
             type="email"
+            icon={Mail}
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
+            }}
             error={errors.email}
           />
           <Input
             label="Password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
+            icon={Lock}
             autoComplete="current-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+            }}
             error={errors.password}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="rounded p-1 text-slate-400 transition-colors duration-150 hover:text-slate-700"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                )}
+              </button>
+            }
           />
-          <Button type="submit" loading={submitting} className="w-full">
+          <Button type="submit" variant="accent" loading={submitting} className="w-full">
             Login
           </Button>
         </form>
-
-        <p className="mt-4 border-t border-bordergray pt-3 text-sm text-slate-600">
-          New citizen?{' '}
-          <Link to="/register" className="font-medium text-navy underline underline-offset-2">
-            Register an account
-          </Link>
-        </p>
-      </Card>
+      </AuthSplitLayout>
 
       {import.meta.env.DEV && (
-        <div className="rounded-md border border-bordergray bg-white p-4 text-xs text-slate-700">
-          <p className="font-semibold text-slate-900">Demo accounts (development only)</p>
-          <ul className="mt-2 space-y-1">
+        <div className="mx-auto max-w-4xl rounded-lg border border-bordergray bg-white p-4 shadow-sm">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <p className="text-[13px] font-semibold text-slate-800">Demo accounts (development only)</p>
+            <p className="text-xs text-slate-500">Password: Password@123</p>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {DEMO_ACCOUNTS.map((account) => (
-              <li key={account.email} className="flex justify-between gap-2">
-                <span>{account.role}</span>
-                <span className="font-mono text-slate-900">{account.email}</span>
-              </li>
+              <div
+                key={account.email}
+                className="rounded-md border border-bordergray bg-canvas px-3 py-2 text-xs"
+              >
+                <div className="font-medium text-slate-700">{account.role}</div>
+                <div className="mt-0.5 font-mono text-slate-900">{account.email}</div>
+              </div>
             ))}
-          </ul>
-          <p className="mt-2 text-slate-600">Password: Password@123</p>
+          </div>
         </div>
       )}
     </div>
