@@ -7,6 +7,7 @@ import com.smartcity.complaint.dto.DepartmentRequest;
 import com.smartcity.complaint.dto.DepartmentResponse;
 import com.smartcity.complaint.dto.PageResponse;
 import com.smartcity.complaint.dto.UserProfileResponse;
+import com.smartcity.complaint.entity.AccountStatus;
 import com.smartcity.complaint.entity.Category;
 import com.smartcity.complaint.entity.Department;
 import com.smartcity.complaint.entity.Role;
@@ -21,15 +22,21 @@ import com.smartcity.complaint.repository.DepartmentRepository;
 import com.smartcity.complaint.repository.StateRepository;
 import com.smartcity.complaint.repository.UserRepository;
 import com.smartcity.complaint.repository.UserSpecification;
+import com.smartcity.complaint.security.AccessGuard;
 import com.smartcity.complaint.util.CurrentUserUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +49,7 @@ public class AdminService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserUtil currentUserUtil;
+    private final AccessGuard accessGuard;
 
     @Transactional
     public DepartmentResponse createDepartment(DepartmentRequest request) {
@@ -157,6 +165,7 @@ public class AdminService {
                 .state(state)
                 .department(department)
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .build();
 
         return AuthService.toUserProfileResponse(userRepository.save(user));
@@ -191,5 +200,94 @@ public class AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
         target.setEnabled(enabled);
         return AuthService.toUserProfileResponse(target);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserProfileResponse> getPendingApprovals(int page, int size) {
+        User actor = currentUserUtil.getCurrentUser();
+        Long scopedStateId = accessGuard.resolveAdminStateScope(actor, null);
+        List<Role> targetRoles = actor.getRole() == Role.SUPER_ADMIN
+                ? List.of(Role.OFFICER, Role.STATE_ADMIN)
+                : List.of(Role.OFFICER);
+
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 50),
+                Sort.by(Sort.Direction.ASC, "createdAt")
+        );
+        Page<User> pendingPage = userRepository.findAll(
+                UserSpecification.pendingApprovals(targetRoles, scopedStateId), pageable);
+
+        return PageResponse.<UserProfileResponse>builder()
+                .content(pendingPage.getContent().stream().map(AuthService::toUserProfileResponse).toList())
+                .page(pendingPage.getNumber())
+                .size(pendingPage.getSize())
+                .totalElements(pendingPage.getTotalElements())
+                .totalPages(pendingPage.getTotalPages())
+                .last(pendingPage.isLast())
+                .build();
+    }
+
+    @Transactional
+    public UserProfileResponse approveUser(Long userId) {
+        User actor = currentUserUtil.getCurrentUser();
+        User target = loadAndAuthorizePendingTarget(actor, userId);
+
+        target.setAccountStatus(AccountStatus.ACTIVE);
+        target.setEnabled(true);
+        target.setRejectionReason(null);
+        target.setApprovedBy(actor);
+        target.setApprovedAt(LocalDateTime.now());
+        return AuthService.toUserProfileResponse(target);
+    }
+
+    @Transactional
+    public UserProfileResponse rejectUser(Long userId, String reason) {
+        String trimmedReason = reason != null ? reason.trim() : "";
+        if (trimmedReason.length() < 10 || trimmedReason.length() > 500) {
+            throw new BadRequestException("Rejection reason must be between 10 and 500 characters");
+        }
+
+        User actor = currentUserUtil.getCurrentUser();
+        User target = loadAndAuthorizePendingTarget(actor, userId);
+
+        target.setAccountStatus(AccountStatus.REJECTED);
+        target.setRejectionReason(trimmedReason);
+        target.setApprovedBy(actor);
+        target.setApprovedAt(LocalDateTime.now());
+        return AuthService.toUserProfileResponse(target);
+    }
+
+    private User loadAndAuthorizePendingTarget(User actor, Long userId) {
+        if (actor.getId().equals(userId)) {
+            throw new BadRequestException("You cannot process your own registration request");
+        }
+
+        User target = userRepository.findWithDetailsById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+
+        if (target.getRole() == Role.STATE_ADMIN && actor.getRole() != Role.SUPER_ADMIN) {
+            throw new AccessDeniedException("Only super admin can approve or reject state admin requests");
+        }
+        if (target.getRole() != Role.OFFICER && target.getRole() != Role.STATE_ADMIN) {
+            throw new BadRequestException("Only officer or state admin accounts require approval");
+        }
+        if (actor.getRole() == Role.STATE_ADMIN) {
+            if (actor.getState() == null || target.getState() == null
+                    || !actor.getState().getId().equals(target.getState().getId())) {
+                throw new AccessDeniedException("State admins can only manage officer requests in their own state");
+            }
+        } else if (actor.getRole() != Role.SUPER_ADMIN) {
+            throw new AccessDeniedException("Admin access required");
+        }
+
+        if (target.getAccountStatus() != AccountStatus.PENDING) {
+            throw new BadRequestException("Only pending accounts can be approved or rejected");
+        }
+        if (StringUtils.hasText(target.getRejectionReason())) {
+            target.setRejectionReason(null);
+        }
+
+        return target;
     }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Bell,
@@ -13,9 +14,11 @@ import {
   Search,
   Settings,
   User as UserIcon,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
+import { dashboardApi } from '../api/dashboardApi';
 import { LogoMark } from '../components/LogoMark';
 import { Modal } from '../components/Modal';
 import { useLive } from '../context/LiveContext';
@@ -23,7 +26,7 @@ import { useAuth } from '../hooks/useAuth';
 import { formatFullDate, formatRelativeTime, formatStatusLabel } from '../utils/dateUtils';
 import { ROLE_LABELS, ROLES, getRoleHomePath } from '../utils/roles';
 
-function getNavGroups(role) {
+function getNavGroups(role, pendingApprovalsCount = 0) {
   switch (role) {
     case ROLES.CITIZEN:
       return [
@@ -55,6 +58,7 @@ function getNavGroups(role) {
             { label: 'Complaints', to: '/admin/complaints', icon: ClipboardList },
             { label: 'Escalations', to: '/admin/escalations', icon: AlertTriangle },
             { label: 'Officers', to: '/admin/officers', icon: Users },
+            { label: 'Approvals', to: '/admin/approvals', icon: UserCheck, badge: pendingApprovalsCount },
           ],
         },
       ];
@@ -67,6 +71,7 @@ function getNavGroups(role) {
             { label: 'Complaints', to: '/admin/complaints', icon: ClipboardList },
             { label: 'Escalations', to: '/admin/escalations', icon: AlertTriangle },
             { label: 'Officers', to: '/admin/officers', icon: Users },
+            { label: 'Approvals', to: '/admin/approvals', icon: UserCheck, badge: pendingApprovalsCount },
           ],
         },
         {
@@ -128,7 +133,16 @@ export function DashboardLayout() {
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
-  const navGroups = getNavGroups(user?.role);
+  const isAdmin = user?.role === ROLES.STATE_ADMIN || user?.role === ROLES.SUPER_ADMIN;
+  const approvalsCountQuery = useQuery({
+    queryKey: ['pending-approvals-count', user?.role, user?.stateId],
+    queryFn: () => dashboardApi.getStats().then((res) => res?.pendingApprovalsCount ?? 0),
+    enabled: isAdmin,
+    refetchInterval: 15000,
+    refetchIntervalInBackground: false,
+  });
+
+  const navGroups = getNavGroups(user?.role, approvalsCountQuery.data ?? 0);
   const homePath = getRoleHomePath(user?.role);
   const pageTitle = getPageTitle(location.pathname, navGroups);
   const initials = getInitials(user?.name);
@@ -220,7 +234,12 @@ export function DashboardLayout() {
                         }
                       >
                         <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-                        <span>{item.label}</span>
+                        <span className="flex-1">{item.label}</span>
+                        {item.badge > 0 && (
+                          <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                            {item.badge}
+                          </span>
+                        )}
                       </NavLink>
                     </li>
                   );

@@ -10,6 +10,7 @@ import {
   Clock,
   RefreshCw,
   Timer,
+  UserCheck,
 } from 'lucide-react';
 import {
   Area,
@@ -217,7 +218,8 @@ export function AdminHomePage() {
           </div>
         </Card>
       ) : statsQuery.isLoading ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+          <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
@@ -225,7 +227,7 @@ export function AdminHomePage() {
           <SkeletonCard />
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           <StatCard
             icon={ClipboardList}
             label="Total complaints"
@@ -256,6 +258,18 @@ export function AdminHomePage() {
             value={`${stats?.avgResolutionHours ?? 0}h`}
             tone="navy"
           />
+          <Link
+            to="/admin/approvals"
+            className="block rounded-lg transition-opacity duration-150 hover:opacity-90"
+          >
+            <StatCard
+              icon={UserCheck}
+              label="Pending approvals"
+              value={stats?.pendingApprovalsCount ?? 0}
+              helper="Review requests"
+              tone={(stats?.pendingApprovalsCount ?? 0) > 0 ? 'amber' : 'navy'}
+            />
+          </Link>
         </div>
       )}
 

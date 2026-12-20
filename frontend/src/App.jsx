@@ -50,6 +50,9 @@ const AdminOfficersPage = lazy(() =>
 const AdminManagePage = lazy(() =>
   import('./pages/AdminManagePage').then((m) => ({ default: m.AdminManagePage }))
 );
+const AdminApprovalsPage = lazy(() =>
+  import('./pages/AdminApprovalsPage').then((m) => ({ default: m.AdminApprovalsPage }))
+);
 
 const PORTAL_TITLE = 'Smart City Complaint Portal';
 
@@ -72,6 +75,7 @@ const ROUTE_TITLES = [
   { pattern: '/admin/complaints/:id', title: `Complaint Details | ${PORTAL_TITLE}` },
   { pattern: '/admin/escalations', title: `Escalations | ${PORTAL_TITLE}` },
   { pattern: '/admin/officers', title: `Officer Performance | ${PORTAL_TITLE}` },
+  { pattern: '/admin/approvals', title: `Staff Approvals | ${PORTAL_TITLE}` },
   { pattern: '/admin/manage', title: `Manage Portal | ${PORTAL_TITLE}` },
 ];
 
@@ -151,6 +155,7 @@ export default function App() {
                       <Route path="/admin/complaints/:id" element={<ComplaintDetailPage />} />
                       <Route path="/admin/escalations" element={<AdminEscalationsPage />} />
                       <Route path="/admin/officers" element={<AdminOfficersPage />} />
+                      <Route path="/admin/approvals" element={<AdminApprovalsPage />} />
                     </Route>
                   </Route>
 

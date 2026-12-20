@@ -1,5 +1,6 @@
 package com.smartcity.complaint.config;
 
+import com.smartcity.complaint.entity.AccountStatus;
 import com.smartcity.complaint.entity.Category;
 import com.smartcity.complaint.entity.Complaint;
 import com.smartcity.complaint.entity.ComplaintStatus;
@@ -78,6 +79,13 @@ public class DemoDataSeeder implements CommandLineRunner {
                 encodedPassword, Role.CITIZEN, states.get("Delhi"), null);
 
         seedExtraOfficers(states, departments, encodedPassword);
+
+        createUserIfMissing("Vikram Deshmukh", "pending.officer.mh@demo.com", "9890000901",
+                encodedPassword, Role.OFFICER, states.get("Maharashtra"), departments.get("Water"),
+                AccountStatus.PENDING);
+        createUserIfMissing("Sneha Kulkarni", "pending.officer.ka@demo.com", "9890000902",
+                encodedPassword, Role.OFFICER, states.get("Karnataka"), departments.get("Roads"),
+                AccountStatus.PENDING);
     }
 
     private void seedExtraOfficers(Map<String, State> states,
@@ -107,6 +115,13 @@ public class DemoDataSeeder implements CommandLineRunner {
     private void createUserIfMissing(String name, String email, String phone,
                                      String encodedPassword, Role role,
                                      State state, Department department) {
+        createUserIfMissing(name, email, phone, encodedPassword, role, state, department, AccountStatus.ACTIVE);
+    }
+
+    private void createUserIfMissing(String name, String email, String phone,
+                                     String encodedPassword, Role role,
+                                     State state, Department department,
+                                     AccountStatus accountStatus) {
         if (userRepository.existsByEmail(email)) {
             return;
         }
@@ -119,6 +134,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .state(state)
                 .department(department)
                 .enabled(true)
+                .accountStatus(accountStatus)
                 .build());
     }
 
@@ -128,7 +144,10 @@ public class DemoDataSeeder implements CommandLineRunner {
         Map<String, User> users = userRepository.findAll().stream()
                 .collect(Collectors.toMap(User::getEmail, Function.identity()));
         Map<String, List<User>> officersByStateDept = users.values().stream()
-                .filter(u -> u.getRole() == Role.OFFICER && u.getState() != null && u.getDepartment() != null)
+                .filter(u -> u.getRole() == Role.OFFICER
+                        && u.getAccountStatus() == AccountStatus.ACTIVE
+                        && u.getState() != null
+                        && u.getDepartment() != null)
                 .collect(Collectors.groupingBy(u -> u.getState().getName() + ":" + u.getDepartment().getName()));
 
         User demoCitizen = users.get("citizen@demo.com");

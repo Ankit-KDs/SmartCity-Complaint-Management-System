@@ -1,5 +1,6 @@
 package com.smartcity.complaint.security;
 
+import com.smartcity.complaint.entity.AccountStatus;
 import com.smartcity.complaint.entity.User;
 import com.smartcity.complaint.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +23,12 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
-        return org.springframework.security.core.userdetails.User.builder()
-                .username(user.getEmail())
-                .password(user.getPassword())
-                .disabled(!user.isEnabled())
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
-                .build();
+        return new AppUserDetails(
+                user.getEmail(),
+                user.getPassword(),
+                user.isEnabled(),
+                user.getAccountStatus() == AccountStatus.ACTIVE,
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+        );
     }
 }

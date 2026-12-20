@@ -99,7 +99,14 @@ export function ResolveComplaintModal({ complaint, open, onClose, onResolved }) 
     setSubmitting(true);
     try {
       if (photoFile) {
-        await complaintApi.uploadResolutionImage(complaint.id, photoFile);
+        try {
+          await complaintApi.uploadResolutionImage(complaint.id, photoFile);
+        } catch (uploadErr) {
+          setPhotoError(
+            extractApiErrorMessage(uploadErr, 'Unable to upload resolution proof photo')
+          );
+          return;
+        }
       }
       await complaintApi.updateStatus(complaint.id, {
         newStatus: 'RESOLVED',

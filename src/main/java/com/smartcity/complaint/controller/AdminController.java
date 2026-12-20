@@ -7,6 +7,7 @@ import com.smartcity.complaint.dto.DepartmentRequest;
 import com.smartcity.complaint.dto.DepartmentResponse;
 import com.smartcity.complaint.dto.EscalationRunResponse;
 import com.smartcity.complaint.dto.PageResponse;
+import com.smartcity.complaint.dto.RejectApprovalRequest;
 import com.smartcity.complaint.dto.UpdateUserEnabledRequest;
 import com.smartcity.complaint.dto.UserProfileResponse;
 import com.smartcity.complaint.entity.Role;
@@ -116,5 +117,29 @@ public class AdminController {
     @Operation(summary = "Manually trigger the SLA escalation job")
     public ResponseEntity<EscalationRunResponse> runEscalation() {
         return ResponseEntity.ok(slaEscalationService.escalateOverdueComplaints());
+    }
+
+    @GetMapping("/approvals")
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "List pending staff registration requests")
+    public ResponseEntity<PageResponse<UserProfileResponse>> getPendingApprovals(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(adminService.getPendingApprovals(page, size));
+    }
+
+    @PutMapping("/approvals/{userId}/approve")
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Approve a pending staff registration request")
+    public ResponseEntity<UserProfileResponse> approveUser(@PathVariable Long userId) {
+        return ResponseEntity.ok(adminService.approveUser(userId));
+    }
+
+    @PutMapping("/approvals/{userId}/reject")
+    @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Reject a pending staff registration request with a reason")
+    public ResponseEntity<UserProfileResponse> rejectUser(@PathVariable Long userId,
+                                                          @Valid @RequestBody RejectApprovalRequest request) {
+        return ResponseEntity.ok(adminService.rejectUser(userId, request.getReason()));
     }
 }

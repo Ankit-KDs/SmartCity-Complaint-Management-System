@@ -5,6 +5,7 @@ import com.smartcity.complaint.dto.DashboardStatsResponse;
 import com.smartcity.complaint.dto.DepartmentStatResponse;
 import com.smartcity.complaint.dto.MySummaryResponse;
 import com.smartcity.complaint.dto.OfficerPerformanceResponse;
+import com.smartcity.complaint.entity.AccountStatus;
 import com.smartcity.complaint.entity.ComplaintStatus;
 import com.smartcity.complaint.entity.Priority;
 import com.smartcity.complaint.entity.Role;
@@ -83,6 +84,12 @@ public class DashboardService {
 
         List<DailyTrendResponse> last30DaysTrend = build30DayTrend(scopedStateId);
 
+        List<Role> approvalRoles = currentUser.getRole() == Role.SUPER_ADMIN
+                ? List.of(Role.OFFICER, Role.STATE_ADMIN)
+                : List.of(Role.OFFICER);
+        long pendingApprovalsCount = userRepository.countPendingApprovals(
+                AccountStatus.PENDING, approvalRoles, scopedStateId);
+
         return DashboardStatsResponse.builder()
                 .totalComplaints(totalComplaints)
                 .byStatus(byStatus)
@@ -91,6 +98,7 @@ public class DashboardService {
                 .escalatedCount(escalatedCount)
                 .resolvedThisMonth(resolvedThisMonth)
                 .avgResolutionHours(avgResolutionHours)
+                .pendingApprovalsCount(pendingApprovalsCount)
                 .byDepartment(byDepartment)
                 .last30DaysTrend(last30DaysTrend)
                 .build();

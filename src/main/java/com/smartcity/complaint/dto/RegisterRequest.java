@@ -1,5 +1,6 @@
 package com.smartcity.complaint.dto;
 
+import com.smartcity.complaint.entity.Role;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -36,7 +37,13 @@ public class RegisterRequest {
     )
     private String password;
 
-    @Schema(description = "State ID where the citizen resides")
+    @Schema(description = "State ID where the user is located")
     @NotNull(message = "State is required")
     private Long stateId;
+
+    @Schema(description = "Requested account role (CITIZEN, OFFICER, or STATE_ADMIN). Defaults to CITIZEN.")
+    private Role role;
+
+    @Schema(description = "Department ID (required when registering as OFFICER)")
+    private Long departmentId;
 }

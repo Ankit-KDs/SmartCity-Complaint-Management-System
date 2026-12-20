@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Clock, Eye, EyeOff, Info, Lock, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { Button } from '../components/Button';
@@ -17,6 +17,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
+  const [accountNotice, setAccountNotice] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!submitting && isAuthenticated && user) {
@@ -38,13 +39,23 @@ export function LoginPage() {
     }
 
     setErrors({});
+    setAccountNotice(null);
     setSubmitting(true);
     try {
       const loggedInUser = await login({ email: email.trim(), password });
       toast.success('Signed in');
       navigate(getRoleHomePath(loggedInUser?.role), { replace: true });
     } catch (error) {
-      toast.error(extractApiErrorMessage(error, 'Invalid email or password'));
+      if (error?.response?.status === 403) {
+        const message = extractApiErrorMessage(error, 'Account access is restricted');
+        const isPending = message.toLowerCase().includes('awaiting approval');
+        setAccountNotice({
+          type: isPending ? 'pending' : 'rejected',
+          message,
+        });
+      } else {
+        toast.error(extractApiErrorMessage(error, 'Invalid email or password'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -57,7 +68,7 @@ export function LoginPage() {
         subtitle="Sign in with your registered email and password."
         footer={
           <p className="text-sm text-slate-600">
-            New citizen?{' '}
+            Need an account?{' '}
             <Link to="/register" className="font-medium text-navy underline underline-offset-2">
               Register an account
             </Link>
@@ -65,6 +76,31 @@ export function LoginPage() {
         }
       >
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {accountNotice && (
+            <div
+              role="status"
+              className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${
+                accountNotice.type === 'pending'
+                  ? 'border-sky-200 bg-sky-50 text-sky-900'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {accountNotice.type === 'pending' ? (
+                <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-sky-700" strokeWidth={1.75} />
+              ) : (
+                <Info className="mt-0.5 h-[18px] w-[18px] shrink-0 text-amber-700" strokeWidth={1.75} />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {accountNotice.type === 'pending'
+                    ? 'Account awaiting approval'
+                    : 'Registration rejected'}
+                </p>
+                <p className="mt-0.5 text-[13px]">{accountNotice.message}</p>
+              </div>
+            </div>
+          )}
+
           <Input
             label="Email address"
             type="email"
@@ -74,6 +110,7 @@ export function LoginPage() {
             onChange={(e) => {
               setEmail(e.target.value);
               if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
+              if (accountNotice) setAccountNotice(null);
             }}
             error={errors.email}
           />
@@ -86,6 +123,7 @@ export function LoginPage() {
             onChange={(e) => {
               setPassword(e.target.value);
               if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+              if (accountNotice) setAccountNotice(null);
             }}
             error={errors.password}
             rightElement={

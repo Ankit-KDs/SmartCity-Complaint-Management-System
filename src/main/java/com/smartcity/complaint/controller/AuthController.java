@@ -3,6 +3,7 @@ package com.smartcity.complaint.controller;
 import com.smartcity.complaint.dto.AuthResponse;
 import com.smartcity.complaint.dto.LoginRequest;
 import com.smartcity.complaint.dto.RegisterRequest;
+import com.smartcity.complaint.dto.RegisterResponse;
 import com.smartcity.complaint.dto.UserProfileResponse;
 import com.smartcity.complaint.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,8 +27,8 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/register")
-    @Operation(summary = "Register a new citizen account")
-    public ResponseEntity<UserProfileResponse> register(@Valid @RequestBody RegisterRequest request) {
+    @Operation(summary = "Register a citizen, officer, or state admin account")
+    public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 

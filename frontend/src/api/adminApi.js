@@ -10,5 +10,8 @@ export const adminApi = {
   createUser: (data) => axiosInstance.post('/admin/users', data).then((res) => res.data),
   getUsers: (params) => axiosInstance.get('/admin/users', { params }).then((res) => res.data),
   updateUserEnabled: (id, data) => axiosInstance.put(`/admin/users/${id}/enabled`, data).then((res) => res.data),
+  getApprovals: (params) => axiosInstance.get('/admin/approvals', { params }).then((res) => res.data),
+  approveUser: (userId) => axiosInstance.put(`/admin/approvals/${userId}/approve`).then((res) => res.data),
+  rejectUser: (userId, data) => axiosInstance.put(`/admin/approvals/${userId}/reject`, data).then((res) => res.data),
   runEscalation: () => axiosInstance.post('/admin/escalation/run').then((res) => res.data),
 };

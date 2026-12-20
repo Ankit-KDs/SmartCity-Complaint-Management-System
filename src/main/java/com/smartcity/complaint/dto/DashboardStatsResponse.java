@@ -19,6 +19,7 @@ public class DashboardStatsResponse {
     private final long escalatedCount;
     private final long resolvedThisMonth;
     private final double avgResolutionHours;
+    private final long pendingApprovalsCount;
     private final List<DepartmentStatResponse> byDepartment;
     private final List<DailyTrendResponse> last30DaysTrend;
 }

@@ -1,5 +1,6 @@
 package com.smartcity.complaint.config;
 
+import com.smartcity.complaint.entity.AccountStatus;
 import com.smartcity.complaint.entity.Category;
 import com.smartcity.complaint.entity.Department;
 import com.smartcity.complaint.entity.Role;
@@ -162,6 +163,7 @@ public class EssentialDataSeeder implements CommandLineRunner {
                 .password(passwordEncoder.encode(adminPassword))
                 .role(Role.SUPER_ADMIN)
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .build());
     }
 }
