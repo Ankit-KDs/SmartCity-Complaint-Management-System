@@ -7,6 +7,7 @@ import { LiveProvider } from './context/LiveContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { PublicLayout } from './layouts/PublicLayout';
 import { AdminHomePage } from './pages/AdminHomePage';
+import { CitizenComplaintsPage } from './pages/CitizenComplaintsPage';
 import { CitizenHomePage } from './pages/CitizenHomePage';
 import { CitizenNewComplaintPage } from './pages/CitizenNewComplaintPage';
 import { ComplaintDetailPage } from './pages/ComplaintDetailPage';
@@ -48,7 +49,7 @@ export default function App() {
                 <Route element={<DashboardLayout />}>
                   <Route path="/citizen" element={<CitizenHomePage />} />
                   <Route path="/citizen/new" element={<CitizenNewComplaintPage />} />
-                  <Route path="/citizen/complaints" element={<CitizenHomePage />} />
+                  <Route path="/citizen/complaints" element={<CitizenComplaintsPage />} />
                   <Route path="/citizen/complaints/:id" element={<ComplaintDetailPage />} />
                 </Route>
               </Route>
