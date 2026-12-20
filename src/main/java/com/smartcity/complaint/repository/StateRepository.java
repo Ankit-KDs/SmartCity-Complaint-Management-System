@@ -10,5 +10,9 @@ public interface StateRepository extends JpaRepository<State, Long> {
 
     Optional<State> findByName(String name);
 
+    boolean existsByName(String name);
+
     List<State> findAllByOrderByIdAsc();
+
+    List<State> findAllByOrderByNameAsc();
 }

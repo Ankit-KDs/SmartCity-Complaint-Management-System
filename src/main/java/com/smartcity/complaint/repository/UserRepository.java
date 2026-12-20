@@ -28,6 +28,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     boolean existsByEmail(String email);
 
+    boolean existsByRole(Role role);
+
     boolean existsByDepartmentId(Long departmentId);
 
     @EntityGraph(attributePaths = {"state", "department"})

@@ -9,13 +9,6 @@ import { useAuth } from '../hooks/useAuth';
 import { getRoleHomePath } from '../utils/roles';
 import { extractApiErrorMessage, isValidEmail } from '../utils/validators';
 
-const DEMO_ACCOUNTS = [
-  { role: 'Citizen', email: 'citizen@demo.com' },
-  { role: 'Officer', email: 'officer@demo.com' },
-  { role: 'State Admin', email: 'stateadmin@demo.com' },
-  { role: 'Super Admin', email: 'superadmin@demo.com' },
-];
-
 export function LoginPage() {
   const { isAuthenticated, user, login } = useAuth();
   const navigate = useNavigate();
@@ -58,7 +51,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
       <AuthSplitLayout
         title="Login"
         subtitle="Sign in with your registered email and password."
@@ -115,26 +108,6 @@ export function LoginPage() {
           </Button>
         </form>
       </AuthSplitLayout>
-
-      {import.meta.env.DEV && (
-        <div className="mx-auto max-w-4xl rounded-lg border border-bordergray bg-white p-4 shadow-sm">
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-            <p className="text-[13px] font-semibold text-slate-800">Demo accounts (development only)</p>
-            <p className="text-xs text-slate-500">Password: Password@123</p>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {DEMO_ACCOUNTS.map((account) => (
-              <div
-                key={account.email}
-                className="rounded-md border border-bordergray bg-canvas px-3 py-2 text-xs"
-              >
-                <div className="font-medium text-slate-700">{account.role}</div>
-                <div className="mt-0.5 font-mono text-slate-900">{account.email}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

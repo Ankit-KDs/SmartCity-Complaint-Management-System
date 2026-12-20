@@ -22,7 +22,7 @@ public class LookupService {
     private final CategoryRepository categoryRepository;
 
     public List<StateResponse> getStates() {
-        return stateRepository.findAllByOrderByIdAsc().stream()
+        return stateRepository.findAllByOrderByNameAsc().stream()
                 .map(s -> new StateResponse(s.getId(), s.getName()))
                 .toList();
     }

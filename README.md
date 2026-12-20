@@ -65,7 +65,10 @@ Configure via environment variables (see `.env.example`):
 | `JWT_SECRET` | HMAC signing key (min 32 bytes) | `local-dev-jwt-secret-key-change-in-production-32bytes` |
 | `JWT_EXPIRATION_MS` | JWT validity duration in ms | `86400000` |
 | `UPLOAD_DIR` | Local directory for uploaded images | `uploads` |
-| `SEED_DEMO_COMPLAINTS` | Seed 35 demo complaints on empty DB | `true` |
+| `SUPER_ADMIN_NAME` | Bootstrap super admin display name | `System Super Admin` |
+| `SUPER_ADMIN_EMAIL` | Bootstrap super admin login email | `superadmin@smartcity.gov.in` |
+| `SUPER_ADMIN_PHONE` | Bootstrap super admin phone number | `9999999999` |
+| `SUPER_ADMIN_PASSWORD` | Bootstrap super admin password | `Password@123` |
 | `JPA_SHOW_SQL` | Enable Hibernate SQL logging | `false` |
 | `SLA_CHECK_ENABLED` | Enable scheduled SLA escalation job | `true` |
 | `SLA_CHECK_INTERVAL_MS` | SLA job delay between runs (ms) | `60000` |
@@ -92,16 +95,15 @@ Once running, open:
 
 - `http://localhost:8080/swagger-ui/index.html`
 
-## Demo Credentials
+## Bootstrap Super Admin
 
-Seeded automatically on startup (`DataSeeder`) with password `Password@123`:
+On startup, `DataSeeder` seeds all 28 Indian states and 8 union territories, the 4 core municipal departments, 8 complaint categories, and a single `SUPER_ADMIN` account (if no `SUPER_ADMIN` exists yet):
 
 | Role | Email | Password | Scope |
 | :--- | :--- | :--- | :--- |
-| `SUPER_ADMIN` | `superadmin@demo.com` | `Password@123` | All states |
-| `STATE_ADMIN` | `stateadmin@demo.com` | `Password@123` | Maharashtra |
-| `OFFICER` | `officer@demo.com` | `Password@123` | Maharashtra / Water |
-| `CITIZEN` | `citizen@demo.com` | `Password@123` | Maharashtra |
+| `SUPER_ADMIN` | `superadmin@smartcity.gov.in` | `Password@123` (override via `SUPER_ADMIN_PASSWORD`) | All states |
+
+Citizens register via `/register`, while `STATE_ADMIN` and `OFFICER` accounts are provisioned by the `SUPER_ADMIN` through `/api/admin/users`.
 
 ## Project Structure
 
