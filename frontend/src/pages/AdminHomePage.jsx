@@ -260,7 +260,7 @@ export function AdminHomePage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <Card title="30-day trend" subtitle="Daily created vs resolved complaints">
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -296,7 +296,7 @@ export function AdminHomePage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-4">
+        <div className="min-w-0 lg:col-span-4">
           <Card title="By status" subtitle="Current distribution">
             {statusChartData.length === 0 ? (
               <div className="flex h-64 items-center justify-center text-sm text-slate-500">
@@ -332,7 +332,7 @@ export function AdminHomePage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <Card title="By priority" subtitle="Complaint volume per priority">
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -352,7 +352,7 @@ export function AdminHomePage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <Card title="By department" subtitle="Resolved vs pending complaints">
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">

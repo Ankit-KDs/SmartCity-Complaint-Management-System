@@ -167,7 +167,7 @@ export function AdminEscalationsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-3">
             {isSuperAdmin && (
-              <div className="w-44">
+              <div className="w-full sm:w-44">
                 <Select
                   aria-label="Filter escalations by state"
                   placeholder="All states"
@@ -211,7 +211,7 @@ export function AdminEscalationsPage() {
           </div>
         ) : (
           <>
-            <div className="p-4 sm:p-0">
+            <div className="p-4 md:p-0">
               <DataTable
                 columns={columns}
                 data={escalatedQuery.data?.content || []}

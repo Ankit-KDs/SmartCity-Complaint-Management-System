@@ -80,10 +80,10 @@ public class EssentialDataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${app.admin.email:superadmin@demo.com}")
+    @Value("${app.admin.email}")
     private String adminEmail;
 
-    @Value("${app.admin.password:Password@123}")
+    @Value("${app.admin.password}")
     private String adminPassword;
 
     @Override

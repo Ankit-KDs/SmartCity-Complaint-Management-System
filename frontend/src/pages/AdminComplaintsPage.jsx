@@ -358,7 +358,7 @@ export function AdminComplaintsPage() {
           </div>
         ) : (
           <>
-            <div className="p-4 sm:p-0">
+            <div className="p-4 md:p-0">
               <DataTable
                 columns={columns}
                 data={complaintsQuery.data?.content || []}

@@ -1,0 +1,11 @@
+target/
+uploads/
+.env
+.env.*
+!.env.example
+.git/
+.github/
+LEARNING_NOTES.md
+frontend/
+docs/
+README.md

@@ -35,20 +35,20 @@ export function PublicLayout() {
       </div>
 
       <header className="sticky top-0 z-20 border-b border-bordergray bg-white shadow-sm">
-        <div className="mx-auto flex h-[70px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 text-navy">
-            <LogoMark className="h-10 w-10 shrink-0" />
-            <div>
-              <div className="text-base font-semibold leading-tight tracking-tight text-navy">
+        <div className="mx-auto flex h-[70px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+          <Link to="/" className="flex min-w-0 items-center gap-2.5 text-navy sm:gap-3">
+            <LogoMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold leading-tight tracking-tight text-navy sm:text-base">
                 Smart City Complaint Portal
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="hidden text-xs text-slate-500 sm:block">
                 Department of Urban Local Bodies &amp; Civic Services
               </div>
             </div>
           </Link>
 
-          <nav className="flex items-center gap-4 text-sm font-medium sm:gap-6">
+          <nav className="flex shrink-0 items-center gap-2.5 text-xs font-medium sm:gap-6 sm:text-sm">
             <NavLink
               to="/"
               end
@@ -63,25 +63,26 @@ export function PublicLayout() {
             <NavLink
               to="/track"
               className={({ isActive }) =>
-                `transition-colors duration-150 ${
+                `whitespace-nowrap transition-colors duration-150 ${
                   isActive ? 'text-navy underline underline-offset-4' : 'text-slate-600 hover:text-navy'
                 }`
               }
             >
-              Track Complaint
+              <span className="sm:hidden">Track</span>
+              <span className="hidden sm:inline">Track Complaint</span>
             </NavLink>
             {isAuthenticated && user ? (
               <>
                 <Link
                   to={getRoleHomePath(user.role)}
-                  className="rounded-md bg-navy px-3.5 py-2 text-white transition-colors duration-150 hover:bg-navy-dark"
+                  className="whitespace-nowrap rounded-md bg-navy px-2.5 py-1.5 text-white transition-colors duration-150 hover:bg-navy-dark sm:px-3.5 sm:py-2"
                 >
                   Dashboard
                 </Link>
                 <button
                   type="button"
                   onClick={logout}
-                  className="text-slate-600 transition-colors duration-150 hover:text-navy"
+                  className="whitespace-nowrap text-slate-600 transition-colors duration-150 hover:text-navy"
                 >
                   Logout
                 </button>
@@ -91,7 +92,7 @@ export function PublicLayout() {
                 <NavLink
                   to="/login"
                   className={({ isActive }) =>
-                    `transition-colors duration-150 ${
+                    `whitespace-nowrap transition-colors duration-150 ${
                       isActive ? 'text-navy underline underline-offset-4' : 'text-slate-600 hover:text-navy'
                     }`
                   }
@@ -100,9 +101,10 @@ export function PublicLayout() {
                 </NavLink>
                 <NavLink
                   to="/register"
-                  className="rounded-md bg-navy px-3.5 py-2 text-white transition-colors duration-150 hover:bg-navy-dark"
+                  className="whitespace-nowrap rounded-md bg-navy px-2.5 py-1.5 text-white transition-colors duration-150 hover:bg-navy-dark sm:px-3.5 sm:py-2"
                 >
-                  Citizen Register
+                  <span className="sm:hidden">Register</span>
+                  <span className="hidden sm:inline">Citizen Register</span>
                 </NavLink>
               </>
             )}

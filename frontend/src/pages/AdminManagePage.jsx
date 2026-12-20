@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertCircle, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminApi } from '../api/adminApi';
 import { lookupApi } from '../api/lookupApi';
@@ -519,27 +519,57 @@ export function AdminManagePage() {
         </div>
 
         {activeTab === 'departments' && (
-          <div className="p-4 sm:p-0">
-            <DataTable
-              columns={deptColumns}
-              data={departmentsQuery.data || []}
-              loading={departmentsQuery.isLoading}
-              emptyTitle="No departments"
-              emptyText="Add a municipal department to get started."
-            />
-          </div>
+          departmentsQuery.isError ? (
+            <div className="p-8 text-center">
+              <AlertCircle className="mx-auto h-7 w-7 text-red-600" strokeWidth={1.75} />
+              <p className="mt-2 text-sm text-slate-700">
+                {extractApiErrorMessage(departmentsQuery.error, 'Unable to load departments')}
+              </p>
+              <div className="mt-4">
+                <Button type="button" variant="secondary" onClick={() => departmentsQuery.refetch()}>
+                  <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                  <span>Retry</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 md:p-0">
+              <DataTable
+                columns={deptColumns}
+                data={departmentsQuery.data || []}
+                loading={departmentsQuery.isLoading}
+                emptyTitle="No departments"
+                emptyText="Add a municipal department to get started."
+              />
+            </div>
+          )
         )}
 
         {activeTab === 'categories' && (
-          <div className="p-4 sm:p-0">
-            <DataTable
-              columns={catColumns}
-              data={categoriesQuery.data || []}
-              loading={categoriesQuery.isLoading}
-              emptyTitle="No categories"
-              emptyText="Add a complaint category with department routing and SLA hours."
-            />
-          </div>
+          categoriesQuery.isError ? (
+            <div className="p-8 text-center">
+              <AlertCircle className="mx-auto h-7 w-7 text-red-600" strokeWidth={1.75} />
+              <p className="mt-2 text-sm text-slate-700">
+                {extractApiErrorMessage(categoriesQuery.error, 'Unable to load categories')}
+              </p>
+              <div className="mt-4">
+                <Button type="button" variant="secondary" onClick={() => categoriesQuery.refetch()}>
+                  <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                  <span>Retry</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 md:p-0">
+              <DataTable
+                columns={catColumns}
+                data={categoriesQuery.data || []}
+                loading={categoriesQuery.isLoading}
+                emptyTitle="No categories"
+                emptyText="Add a complaint category with department routing and SLA hours."
+              />
+            </div>
+          )
         )}
 
         {activeTab === 'users' && (
@@ -599,22 +629,39 @@ export function AdminManagePage() {
               )}
             </div>
 
-            <div className="p-4 sm:p-0">
-              <DataTable
-                columns={userColumns}
-                data={usersQuery.data?.content || []}
-                loading={usersQuery.isLoading}
-                emptyTitle="No users found"
-                emptyText="No users match the selected filters."
-              />
-            </div>
+            {usersQuery.isError ? (
+              <div className="p-8 text-center">
+                <AlertCircle className="mx-auto h-7 w-7 text-red-600" strokeWidth={1.75} />
+                <p className="mt-2 text-sm text-slate-700">
+                  {extractApiErrorMessage(usersQuery.error, 'Unable to load users')}
+                </p>
+                <div className="mt-4">
+                  <Button type="button" variant="secondary" onClick={() => usersQuery.refetch()}>
+                    <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Retry</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="p-4 md:p-0">
+                  <DataTable
+                    columns={userColumns}
+                    data={usersQuery.data?.content || []}
+                    loading={usersQuery.isLoading}
+                    emptyTitle="No users found"
+                    emptyText="No users match the selected filters."
+                  />
+                </div>
 
-            <Pagination
-              page={usersQuery.data?.page ?? userPage}
-              totalPages={usersQuery.data?.totalPages ?? 0}
-              totalElements={usersQuery.data?.totalElements ?? 0}
-              onPageChange={setUserPage}
-            />
+                <Pagination
+                  page={usersQuery.data?.page ?? userPage}
+                  totalPages={usersQuery.data?.totalPages ?? 0}
+                  totalElements={usersQuery.data?.totalElements ?? 0}
+                  onPageChange={setUserPage}
+                />
+              </>
+            )}
           </>
         )}
       </Card>

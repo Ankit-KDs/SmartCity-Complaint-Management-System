@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import {
+  AlertCircle,
   ArrowRight,
   CheckCircle2,
   ClipboardList,
   Clock,
   FilePlus2,
   Inbox,
+  RefreshCw,
   Search,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -34,6 +36,7 @@ import {
   formatStatusLabel,
   formatTodayDate,
 } from '../utils/dateUtils';
+import { extractApiErrorMessage } from '../utils/validators';
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -384,7 +387,28 @@ export function CitizenHomePage() {
         </div>
       )}
 
-      {isEmptyDashboard ? (
+      {summaryQuery.isError || liveListQuery.isError ? (
+        <Card>
+          <div className="py-8 text-center">
+            <AlertCircle className="mx-auto h-7 w-7 text-red-600" strokeWidth={1.75} />
+            <h2 className="mt-2 text-base font-semibold text-slate-900">
+              Unable to load dashboard
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {extractApiErrorMessage(
+                summaryQuery.error || liveListQuery.error,
+                'Please try refreshing.'
+              )}
+            </p>
+            <div className="mt-4">
+              <Button type="button" variant="secondary" onClick={handleManualRefresh}>
+                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                <span>Retry</span>
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : isEmptyDashboard ? (
         <div className="rounded-lg border border-bordergray bg-white px-6 py-12 text-center shadow-sm">
           <EmptyComplaintsIllustration />
           <h2 className="text-base font-semibold text-slate-900">No complaints submitted yet</h2>
@@ -552,7 +576,7 @@ export function CitizenHomePage() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-0">
+            <div className="p-4 md:p-0">
               <DataTable
                 columns={columns}
                 data={tablePageData.content}

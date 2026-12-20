@@ -350,7 +350,7 @@ export function DashboardLayout() {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-lg border border-bordergray bg-white shadow-sm">
+                  <div className="absolute -right-12 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-bordergray bg-white shadow-sm sm:right-0">
                     <div className="flex items-center justify-between border-b border-bordergray px-4 py-3">
                       <span className="text-sm font-semibold text-slate-900">Notifications</span>
                       {unreadCount > 0 && (
