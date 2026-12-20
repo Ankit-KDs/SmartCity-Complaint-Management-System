@@ -148,7 +148,8 @@ export function RegisterPage() {
   const stateOptions = states.map((s) => ({ value: s.id, label: s.name }));
 
   return (
-    <AuthSplitLayout
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6">
+      <AuthSplitLayout
       title="Register as a citizen"
       subtitle="Create your account to file and monitor municipal complaints."
       footer={
@@ -252,6 +253,7 @@ export function RegisterPage() {
           Register
         </Button>
       </form>
-    </AuthSplitLayout>
+      </AuthSplitLayout>
+    </div>
   );
 }

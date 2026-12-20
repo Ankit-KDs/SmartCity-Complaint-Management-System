@@ -58,7 +58,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 sm:px-6">
       <AuthSplitLayout
         title="Login"
         subtitle="Sign in with your registered email and password."

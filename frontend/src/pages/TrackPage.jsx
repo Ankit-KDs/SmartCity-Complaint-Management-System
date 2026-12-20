@@ -43,7 +43,7 @@ export function TrackPage() {
   const result = trackQuery.data;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
       <Card
         title="Track your complaint"
         subtitle="Enter a tracking ID in the format SC-2026-000123 to view current status."

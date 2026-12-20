@@ -4,7 +4,7 @@ import { EmptyState } from '../components/EmptyState';
 
 export function UnauthorizedPage() {
   return (
-    <div className="mx-auto max-w-md py-10">
+    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
       <EmptyState
         icon={ShieldAlert}
         title="Access denied"
