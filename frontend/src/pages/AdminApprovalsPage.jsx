@@ -12,12 +12,14 @@ import { Pagination } from '../components/Pagination';
 import { RelativeTime } from '../components/RelativeTime';
 import { Textarea } from '../components/Textarea';
 import { useLive } from '../context/LiveContext';
+import { useAuth } from '../hooks/useAuth';
 import { ROLE_LABELS } from '../utils/roles';
 import { extractApiErrorMessage, extractFieldErrors } from '../utils/validators';
 
 const POLL_INTERVAL_MS = 15000;
 
 export function AdminApprovalsPage() {
+  const { isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const { setLiveStatus } = useLive();
 
@@ -185,7 +187,11 @@ export function AdminApprovalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Staff Approvals"
-        subtitle="Review pending officer and state administrator registration requests."
+        subtitle={
+          isSuperAdmin
+            ? 'Review pending state administrator registration requests.'
+            : 'Review pending officer registration requests in your state.'
+        }
       />
 
       <Card bodyClassName="p-0">

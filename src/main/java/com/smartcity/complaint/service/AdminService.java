@@ -207,7 +207,7 @@ public class AdminService {
         User actor = currentUserUtil.getCurrentUser();
         Long scopedStateId = accessGuard.resolveAdminStateScope(actor, null);
         List<Role> targetRoles = actor.getRole() == Role.SUPER_ADMIN
-                ? List.of(Role.OFFICER, Role.STATE_ADMIN)
+                ? List.of(Role.STATE_ADMIN)
                 : List.of(Role.OFFICER);
 
         Pageable pageable = PageRequest.of(
@@ -268,6 +268,9 @@ public class AdminService {
 
         if (target.getRole() == Role.STATE_ADMIN && actor.getRole() != Role.SUPER_ADMIN) {
             throw new AccessDeniedException("Only super admin can approve or reject state admin requests");
+        }
+        if (target.getRole() == Role.OFFICER && actor.getRole() != Role.STATE_ADMIN) {
+            throw new AccessDeniedException("Only state admin of the same state can approve or reject officer requests");
         }
         if (target.getRole() != Role.OFFICER && target.getRole() != Role.STATE_ADMIN) {
             throw new BadRequestException("Only officer or state admin accounts require approval");

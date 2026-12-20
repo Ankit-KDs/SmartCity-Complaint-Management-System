@@ -91,4 +91,22 @@ class AdminServiceTest {
         assertThrows(AccessDeniedException.class, () -> adminService.approveUser(30L));
         assertEquals(AccountStatus.PENDING, target.getAccountStatus());
     }
+
+    @Test
+    void superAdminCannotApproveOfficerRequest() {
+        State maharashtra = State.builder().id(1L).name("Maharashtra").build();
+        User actor = User.builder().id(1L).role(Role.SUPER_ADMIN).build();
+        User target = User.builder()
+                .id(40L)
+                .role(Role.OFFICER)
+                .state(maharashtra)
+                .accountStatus(AccountStatus.PENDING)
+                .build();
+
+        when(currentUserUtil.getCurrentUser()).thenReturn(actor);
+        when(userRepository.findWithDetailsById(40L)).thenReturn(Optional.of(target));
+
+        assertThrows(AccessDeniedException.class, () -> adminService.approveUser(40L));
+        assertEquals(AccountStatus.PENDING, target.getAccountStatus());
+    }
 }

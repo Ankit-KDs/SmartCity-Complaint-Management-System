@@ -86,6 +86,9 @@ public class DemoDataSeeder implements CommandLineRunner {
         createUserIfMissing("Sneha Kulkarni", "pending.officer.ka@demo.com", "9890000902",
                 encodedPassword, Role.OFFICER, states.get("Karnataka"), departments.get("Roads"),
                 AccountStatus.PENDING);
+        createUserIfMissing("Meera Joshi", "pending.stateadmin.ka@demo.com", "9890000903",
+                encodedPassword, Role.STATE_ADMIN, states.get("Karnataka"), null,
+                AccountStatus.PENDING);
     }
 
     private void seedExtraOfficers(Map<String, State> states,

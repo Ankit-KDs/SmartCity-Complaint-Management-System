@@ -85,7 +85,7 @@ public class DashboardService {
         List<DailyTrendResponse> last30DaysTrend = build30DayTrend(scopedStateId);
 
         List<Role> approvalRoles = currentUser.getRole() == Role.SUPER_ADMIN
-                ? List.of(Role.OFFICER, Role.STATE_ADMIN)
+                ? List.of(Role.STATE_ADMIN)
                 : List.of(Role.OFFICER);
         long pendingApprovalsCount = userRepository.countPendingApprovals(
                 AccountStatus.PENDING, approvalRoles, scopedStateId);

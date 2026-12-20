@@ -1,13 +1,15 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/authApi';
 import { ROLES } from '../utils/roles';
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const queryClient = useQueryClient();
+  const [token, setToken] = useState(() => sessionStorage.getItem('token'));
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
+  const [loading, setLoading] = useState(() => Boolean(sessionStorage.getItem('token')));
   const skipMeFetchRef = useRef(false);
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function AuthProvider({ children }) {
           setUser(profile);
         }
       } catch {
-        localStorage.removeItem('token');
+        sessionStorage.removeItem('token');
         if (active) {
           setToken(null);
           setUser(null);
@@ -54,21 +56,27 @@ export function AuthProvider({ children }) {
     };
   }, [token]);
 
-  const login = useCallback(async (credentials) => {
-    const response = await authApi.login(credentials);
-    skipMeFetchRef.current = true;
-    localStorage.setItem('token', response.token);
-    setToken(response.token);
-    setUser(response.user);
-    setLoading(false);
-    return response.user;
-  }, []);
+  const login = useCallback(
+    async (credentials) => {
+      const response = await authApi.login(credentials);
+      skipMeFetchRef.current = true;
+      sessionStorage.setItem('token', response.token);
+      queryClient.clear();
+      setToken(response.token);
+      setUser(response.user);
+      setLoading(false);
+      return response.user;
+    },
+    [queryClient]
+  );
 
   const logout = useCallback(() => {
+    sessionStorage.removeItem('token');
     localStorage.removeItem('token');
+    queryClient.clear();
     setToken(null);
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   const hasRole = useCallback(
     (allowedRoles) => {
