@@ -65,10 +65,9 @@ Configure via environment variables (see `.env.example`):
 | `JWT_SECRET` | HMAC signing key (min 32 bytes) | `local-dev-jwt-secret-key-change-in-production-32bytes` |
 | `JWT_EXPIRATION_MS` | JWT validity duration in ms | `86400000` |
 | `UPLOAD_DIR` | Local directory for uploaded images | `uploads` |
-| `SUPER_ADMIN_NAME` | Bootstrap super admin display name | `System Super Admin` |
-| `SUPER_ADMIN_EMAIL` | Bootstrap super admin login email | `superadmin@smartcity.gov.in` |
-| `SUPER_ADMIN_PHONE` | Bootstrap super admin phone number | `9999999999` |
-| `SUPER_ADMIN_PASSWORD` | Bootstrap super admin password | `Password@123` |
+| `ADMIN_EMAIL` | Bootstrap super admin login email | `superadmin@demo.com` |
+| `ADMIN_PASSWORD` | Bootstrap super admin password | `Password@123` |
+| `APP_SEED_DEMO` | Enable demo users and 35 sample complaints (`app.seed.demo`) | `true` |
 | `JPA_SHOW_SQL` | Enable Hibernate SQL logging | `false` |
 | `SLA_CHECK_ENABLED` | Enable scheduled SLA escalation job | `true` |
 | `SLA_CHECK_INTERVAL_MS` | SLA job delay between runs (ms) | `60000` |
@@ -95,15 +94,18 @@ Once running, open:
 
 - `http://localhost:8080/swagger-ui/index.html`
 
-## Bootstrap Super Admin
+## Data Seeding & Accounts
 
-On startup, `DataSeeder` seeds all 28 Indian states and 8 union territories, the 4 core municipal departments, 8 complaint categories, and a single `SUPER_ADMIN` account (if no `SUPER_ADMIN` exists yet):
+Startup seeding is split into two ordered components:
 
-| Role | Email | Password | Scope |
-| :--- | :--- | :--- | :--- |
-| `SUPER_ADMIN` | `superadmin@smartcity.gov.in` | `Password@123` (override via `SUPER_ADMIN_PASSWORD`) | All states |
+1. **Essential seeding (`EssentialDataSeeder`)** — always runs idempotently:
+   - Seeds 36 Indian states and union territories, 4 departments (`Water`, `Roads`, `Electricity`, `Sanitation`), and 8 complaint categories with SLA hours.
+   - Seeds one `SUPER_ADMIN` account using `ADMIN_EMAIL` and `ADMIN_PASSWORD` (local defaults `superadmin@demo.com` / `Password@123`, BCrypt hashed) if missing.
+2. **Demo seeding (`DemoDataSeeder`)** — runs only when `app.seed.demo=true` (`APP_SEED_DEMO=true`, default locally) and skips if any complaints already exist:
+   - Seeds demo accounts (`citizen@demo.com`, `officer@demo.com`, `stateadmin@demo.com`, extra state officers and citizens, all with `Password@123`).
+   - Seeds 35 realistic complaints across the last 60 days with status histories and overdue items for SLA escalation testing.
 
-Citizens register via `/register`, while `STATE_ADMIN` and `OFFICER` accounts are provisioned by the `SUPER_ADMIN` through `/api/admin/users`.
+Set `APP_SEED_DEMO=false` in production so only essential reference data and the configured `SUPER_ADMIN` account are created.
 
 ## Project Structure
 
@@ -111,7 +113,7 @@ Citizens register via `/register`, while `STATE_ADMIN` and `OFFICER` accounts ar
 src/
 ├── main/
 │   ├── java/com/smartcity/complaint/
-│   │   ├── config/        # DataSeeder, OpenApiConfig, SchedulingConfig, WebConfig
+│   │   ├── config/        # EssentialDataSeeder, DemoDataSeeder, OpenApiConfig, SchedulingConfig, WebConfig
 │   │   ├── controller/    # Auth, Complaint, Dashboard, Admin, Lookup, Officer controllers
 │   │   ├── dto/           # Request and response DTOs
 │   │   ├── entity/        # JPA entities and enums
