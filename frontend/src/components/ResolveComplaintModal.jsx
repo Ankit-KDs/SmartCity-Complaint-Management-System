@@ -85,8 +85,12 @@ export function ResolveComplaintModal({ complaint, open, onClose, onResolved }) 
   async function handleSubmit(e) {
     e.preventDefault();
     const trimmed = remarks.trim();
-    if (trimmed.length < 10 || trimmed.length > 500) {
-      setError('Resolution remarks must be between 10 and 500 characters.');
+    if (!photoFile && !complaint?.resolutionImageUrl) {
+      setPhotoError('Resolution proof photo is required.');
+      return;
+    }
+    if (trimmed.length > 500) {
+      setError('Resolution remarks must not exceed 500 characters.');
       return;
     }
 
@@ -99,7 +103,7 @@ export function ResolveComplaintModal({ complaint, open, onClose, onResolved }) 
       }
       await complaintApi.updateStatus(complaint.id, {
         newStatus: 'RESOLVED',
-        remarks: trimmed,
+        remarks: trimmed || undefined,
       });
       toast.success(`${complaint.trackingId} marked as Resolved`);
       queryClient.invalidateQueries({ queryKey: ['officer-summary'] });
@@ -148,21 +152,21 @@ export function ResolveComplaintModal({ complaint, open, onClose, onResolved }) 
         )}
 
         <Textarea
-          label="Resolution remarks"
-          rows={4}
+          label="Resolution remarks (optional)"
+          rows={3}
           maxLength={500}
           value={remarks}
           onChange={(e) => {
             setRemarks(e.target.value);
             if (error) setError('');
           }}
-          placeholder="Describe the field work completed (minimum 10 characters)"
+          placeholder="Optional details about the completed field work"
           error={error}
         />
 
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-slate-700">
-            Resolution proof photo (optional)
+            Resolution proof photo <span className="text-red-600">*</span>
           </label>
           <input
             ref={fileInputRef}

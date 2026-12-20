@@ -15,7 +15,7 @@ public class UpdateStatusRequest {
     @NotNull(message = "New status is required")
     private ComplaintStatus newStatus;
 
-    @Schema(description = "Status update remarks (minimum 10 characters when resolving)")
+    @Schema(description = "Optional status update remarks")
     @Size(max = 500, message = "Remarks must not exceed 500 characters")
     private String remarks;
 }

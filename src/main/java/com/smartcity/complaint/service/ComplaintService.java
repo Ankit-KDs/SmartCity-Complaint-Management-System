@@ -194,20 +194,23 @@ public class ComplaintService {
         Complaint complaint = findDetailedComplaint(complaintId);
         verifyAssignedOfficer(complaint, officer, "You can only update complaints assigned to you");
 
-        String trimmedRemarks = request.getRemarks() != null ? request.getRemarks().trim() : "";
-        if (newStatus == ComplaintStatus.RESOLVED && trimmedRemarks.length() < 10) {
-            throw new BadRequestException("Remarks of at least 10 characters are required when resolving a complaint");
-        }
-
         ComplaintStatus oldStatus = complaint.getStatus();
         validateTransition(oldStatus, newStatus);
+
+        if (newStatus == ComplaintStatus.RESOLVED && !StringUtils.hasText(complaint.getResolutionImageUrl())) {
+            throw new BadRequestException("Resolution proof photo is required when resolving a complaint");
+        }
 
         complaint.setStatus(newStatus);
         if (newStatus == ComplaintStatus.RESOLVED) {
             complaint.setResolvedAt(LocalDateTime.now());
         }
 
-        String remarks = StringUtils.hasText(trimmedRemarks) ? trimmedRemarks : "Work started on complaint";
+        String trimmedRemarks = request.getRemarks() != null ? request.getRemarks().trim() : "";
+        String defaultRemarks = newStatus == ComplaintStatus.RESOLVED
+                ? "Complaint resolved with photo proof"
+                : "Work started on complaint";
+        String remarks = StringUtils.hasText(trimmedRemarks) ? trimmedRemarks : defaultRemarks;
         recordHistory(complaint, oldStatus, newStatus, officer, remarks);
         String label = newStatus == ComplaintStatus.RESOLVED ? "Resolved" : "In progress";
         publishEvent(complaint, "STATUS_UPDATED", complaint.getTrackingId() + " is now " + label);
