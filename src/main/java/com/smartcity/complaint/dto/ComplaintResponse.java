@@ -26,6 +26,7 @@ public class ComplaintResponse {
     private final Double latitude;
     private final Double longitude;
     private final String imageUrl;
+    private final String resolutionImageUrl;
     private final String assignedOfficerName;
     private final boolean escalated;
     private final int escalationLevel;

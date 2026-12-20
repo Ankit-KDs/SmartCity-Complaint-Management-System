@@ -1,16 +1,20 @@
 import axiosInstance from './axiosInstance';
 
+function postComplaintFile(path, file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return axiosInstance
+    .post(path, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then((res) => res.data);
+}
+
 export const complaintApi = {
   createComplaint: (data) => axiosInstance.post('/complaints', data).then((res) => res.data),
-  uploadImage: (id, file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return axiosInstance
-      .post(`/complaints/${id}/image`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      .then((res) => res.data);
-  },
+  uploadImage: (id, file) => postComplaintFile(`/complaints/${id}/image`, file),
+  uploadResolutionImage: (id, file) =>
+    postComplaintFile(`/complaints/${id}/resolution-image`, file),
   getMyComplaints: (params) => axiosInstance.get('/complaints/my', { params }).then((res) => res.data),
   getOfficerComplaints: (params) => axiosInstance.get('/complaints/officer/my', { params }).then((res) => res.data),
   getAdminComplaints: (params) => axiosInstance.get('/complaints', { params }).then((res) => res.data),

@@ -133,6 +133,21 @@ public class ComplaintService {
     }
 
     @Transactional
+    public ComplaintResponse uploadResolutionImage(Long complaintId, MultipartFile file) {
+        User officer = currentUserUtil.getCurrentUser();
+        Complaint complaint = findDetailedComplaint(complaintId);
+        verifyAssignedOfficer(complaint, officer, "You can only upload resolution proof for complaints assigned to you");
+
+        if (complaint.getStatus() != ComplaintStatus.IN_PROGRESS
+                && complaint.getStatus() != ComplaintStatus.ESCALATED) {
+            throw new BadRequestException("Resolution image can only be uploaded when status is IN_PROGRESS or ESCALATED");
+        }
+
+        complaint.setResolutionImageUrl(fileStorageService.storeImage(file));
+        return toComplaintResponse(complaint);
+    }
+
+    @Transactional
     public ComplaintResponse assignComplaint(Long complaintId, AssignComplaintRequest request) {
         User admin = currentUserUtil.getCurrentUser();
         Complaint complaint = findDetailedComplaint(complaintId);
@@ -177,10 +192,7 @@ public class ComplaintService {
         }
 
         Complaint complaint = findDetailedComplaint(complaintId);
-        if (complaint.getAssignedOfficer() == null
-                || !complaint.getAssignedOfficer().getId().equals(officer.getId())) {
-            throw new AccessDeniedException("You can only update complaints assigned to you");
-        }
+        verifyAssignedOfficer(complaint, officer, "You can only update complaints assigned to you");
 
         String trimmedRemarks = request.getRemarks() != null ? request.getRemarks().trim() : "";
         if (newStatus == ComplaintStatus.RESOLVED && trimmedRemarks.length() < 10) {
@@ -373,6 +385,7 @@ public class ComplaintService {
                 .latitude(complaint.getLatitude())
                 .longitude(complaint.getLongitude())
                 .imageUrl(complaint.getImageUrl())
+                .resolutionImageUrl(complaint.getResolutionImageUrl())
                 .assignedOfficerName(complaint.getAssignedOfficer() != null
                         ? complaint.getAssignedOfficer().getName() : null)
                 .escalated(complaint.isEscalated())
@@ -490,6 +503,7 @@ public class ComplaintService {
                 .latitude(complaint.getLatitude())
                 .longitude(complaint.getLongitude())
                 .imageUrl(complaint.getImageUrl())
+                .resolutionImageUrl(complaint.getResolutionImageUrl())
                 .assignedOfficerName(complaint.getAssignedOfficer() != null
                         ? complaint.getAssignedOfficer().getName() : null)
                 .escalated(complaint.isEscalated())
@@ -498,5 +512,12 @@ public class ComplaintService {
                 .createdAt(complaint.getCreatedAt())
                 .resolvedAt(complaint.getResolvedAt())
                 .build();
+    }
+
+    private void verifyAssignedOfficer(Complaint complaint, User officer, String message) {
+        if (complaint.getAssignedOfficer() == null
+                || !complaint.getAssignedOfficer().getId().equals(officer.getId())) {
+            throw new AccessDeniedException(message);
+        }
     }
 }

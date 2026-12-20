@@ -76,6 +76,9 @@ public class Complaint {
     @Column(name = "image_url", length = 500)
     private String imageUrl;
 
+    @Column(name = "resolution_image_url", length = 500)
+    private String resolutionImageUrl;
+
     @Column(name = "sla_deadline", nullable = false)
     private LocalDateTime slaDeadline;
 

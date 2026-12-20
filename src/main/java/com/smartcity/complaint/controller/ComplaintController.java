@@ -93,6 +93,14 @@ public class ComplaintController {
         return ResponseEntity.ok(complaintService.uploadImage(id, file));
     }
 
+    @PostMapping(value = "/{id}/resolution-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('OFFICER')")
+    @Operation(summary = "Upload resolution proof image for an in-progress or escalated complaint (assigned officer)")
+    public ResponseEntity<ComplaintResponse> uploadResolutionImage(@PathVariable Long id,
+                                                                   @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(complaintService.uploadResolutionImage(id, file));
+    }
+
     @PutMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('STATE_ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Assign a complaint to a department officer (admin)")

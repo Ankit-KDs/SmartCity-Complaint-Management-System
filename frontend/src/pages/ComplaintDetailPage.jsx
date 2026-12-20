@@ -71,7 +71,7 @@ export function ComplaintDetailPage() {
 
   const prevStatusRef = useRef(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [activePhoto, setActivePhoto] = useState(null);
 
   const [startingWork, setStartingWork] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -286,6 +286,8 @@ export function ComplaintDetailPage() {
 
   const c = detailQuery.data;
   const fullImageUrl = getImageSrc(c.imageUrl);
+  const fullResolutionImageUrl = getImageSrc(c.resolutionImageUrl);
+  const hasBothPhotos = Boolean(fullImageUrl && fullResolutionImageUrl);
 
   return (
     <div className="space-y-6">
@@ -361,24 +363,76 @@ export function ComplaintDetailPage() {
                 <LocationPreviewMap latitude={c.latitude} longitude={c.longitude} />
               </div>
 
-              {fullImageUrl && (
-                <div className="space-y-2 border-t border-bordergray pt-4">
-                  <p className="text-sm font-medium text-slate-700">Attached photo</p>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoModalOpen(true)}
-                    className="group relative inline-block overflow-hidden rounded-lg border border-bordergray bg-canvas"
-                  >
-                    <img
-                      src={fullImageUrl}
-                      alt={`Attachment for ${c.trackingId}`}
-                      className="h-44 w-auto max-w-full object-cover"
-                    />
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md border border-bordergray bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm">
-                      <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      <span>Enlarge</span>
-                    </span>
-                  </button>
+              {(fullImageUrl || fullResolutionImageUrl) && (
+                <div className="space-y-3 border-t border-bordergray pt-4">
+                  <p className="text-sm font-medium text-slate-700">
+                    {hasBothPhotos ? 'Complaint & resolution photos' : fullResolutionImageUrl ? 'Resolution photo' : 'Attached photo'}
+                  </p>
+                  <div className={hasBothPhotos ? 'grid gap-4 sm:grid-cols-2' : ''}>
+                    {fullImageUrl && (
+                      <div className="space-y-1.5">
+                        {hasBothPhotos && (
+                          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                            Before
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivePhoto({
+                              url: fullImageUrl,
+                              title: hasBothPhotos
+                                ? `Before — ${c.trackingId}`
+                                : `Photo — ${c.trackingId}`,
+                            })
+                          }
+                          className="group relative inline-block w-full overflow-hidden rounded-lg border border-bordergray bg-canvas text-left sm:w-auto"
+                        >
+                          <img
+                            src={fullImageUrl}
+                            alt={`Citizen attachment for ${c.trackingId}`}
+                            className="h-44 w-full max-w-full object-cover sm:w-auto"
+                          />
+                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md border border-bordergray bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm">
+                            <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>Enlarge</span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                    {fullResolutionImageUrl && (
+                      <div className="space-y-1.5">
+                        {hasBothPhotos && (
+                          <p className="text-xs font-medium uppercase tracking-wider text-emerald-700">
+                            After
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivePhoto({
+                              url: fullResolutionImageUrl,
+                              title: hasBothPhotos
+                                ? `After — ${c.trackingId}`
+                                : `Resolution photo — ${c.trackingId}`,
+                            })
+                          }
+                          className="group relative inline-block w-full overflow-hidden rounded-lg border border-bordergray bg-canvas text-left sm:w-auto"
+                        >
+                          <img
+                            src={fullResolutionImageUrl}
+                            alt={`Resolution proof for ${c.trackingId}`}
+                            className="h-44 w-full max-w-full object-cover sm:w-auto"
+                          />
+                          <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md border border-bordergray bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm">
+                            <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>Enlarge</span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -517,15 +571,15 @@ export function ComplaintDetailPage() {
       </div>
 
       <Modal
-        open={photoModalOpen}
-        onClose={() => setPhotoModalOpen(false)}
-        title={`Photo — ${c.trackingId}`}
+        open={Boolean(activePhoto)}
+        onClose={() => setActivePhoto(null)}
+        title={activePhoto?.title || `Photo — ${c.trackingId}`}
         maxWidth="max-w-3xl"
       >
-        {fullImageUrl && (
+        {activePhoto?.url && (
           <img
-            src={fullImageUrl}
-            alt={`Full attachment for ${c.trackingId}`}
+            src={activePhoto.url}
+            alt={activePhoto.title || `Attachment for ${c.trackingId}`}
             className="max-h-[75vh] w-full rounded-md object-contain"
           />
         )}
